@@ -4,14 +4,21 @@ export default {
   nav: {
     home: "Home",
     posts: "Posts",
+    tools: "Tools",
     tags: "Tags",
     about: "About",
     archives: "Archives",
     search: "Search",
   },
+  theme: {
+    light: "Light theme",
+    dark: "Dark theme",
+    system: "System theme",
+  },
   post: {
     publishedAt: "Published at",
     updatedAt: "Updated",
+    readingTime: "{{minutes}} min read",
     sharePostIntro: "Share this post:",
     sharePostOn: "Share this post on {{platform}}",
     sharePostViaEmail: "Share this post via email",
@@ -29,10 +36,21 @@ export default {
     page: "Page",
   },
   home: {
-    socialLinks: "Social Links",
+    socialLinks: "Links",
     featured: "Featured",
+    featuredTools: "Featured Tools",
+    allTools: "All Tools",
     recentPosts: "Recent Posts",
     allPosts: "All Posts",
+  },
+  tools: {
+    title: "Tools",
+    desc: "Lightweight tools and workflows for engineering and writing.",
+    allTags: "All",
+    visitTool: "Open Tool",
+    backToTools: "Back to tools",
+    empty: "No tools yet.",
+    interactiveSlotHint: "Ready to extend with Astro Islands",
   },
   footer: {
     copyright: "Copyright",
@@ -40,19 +58,19 @@ export default {
   },
   pages: {
     tagTitle: "Tag",
-    tagDesc: "All the articles with the tag",
+    tagDesc: "All articles tagged with",
 
     tagsTitle: "Tags",
-    tagsDesc: "All the tags used in posts.",
+    tagsDesc: "All tags used across posts.",
 
     postsTitle: "Posts",
-    postsDesc: "All the articles I've posted.",
+    postsDesc: "Notes, essays, and engineering logs.",
 
     archivesTitle: "Archives",
-    archivesDesc: "All the articles I've archived.",
+    archivesDesc: "All posts organized chronologically.",
 
     searchTitle: "Search",
-    searchDesc: "Search any article ...",
+    searchDesc: "Search posts and tools...",
   },
   a11y: {
     skipToContent: "Skip to content",
@@ -60,7 +78,7 @@ export default {
     openMenu: "Open menu",
     closeMenu: "Close menu",
     toggleTheme: "Toggle theme",
-    searchPlaceholder: "Search posts...",
+    searchPlaceholder: "Search posts and tools...",
     noResults: "No results found",
     goToPreviousPage: "Go to previous page",
     goToNextPage: "Go to next page",

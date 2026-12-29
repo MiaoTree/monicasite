@@ -1,5 +1,4 @@
 ---
-import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
 import { resolveDefaultOgImagePath } from "@/utils/resolveDefaultOgImagePath";
 import { getAssetPath } from "@/utils/withBase";
@@ -26,27 +25,24 @@ const {
 
 const socialImageURL = new URL(ogImage, Astro.site ?? Astro.url);
 const rssHref = getAssetPath("rss.xml");
+const htmlLang =
+  (Astro.currentLocale ?? site.lang) === "zh"
+    ? "zh-CN"
+    : (Astro.currentLocale ?? site.lang);
 ---
 
 <!doctype html>
 <html
   dir={site.dir ?? "ltr"}
-  lang={Astro.currentLocale ?? site.lang}
+  lang={htmlLang}
   class="overflow-y-scroll motion-safe:scroll-smooth"
 >
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href={getAssetPath("favicon.svg")} />
-    <link rel="icon" href={getAssetPath("favicon.ico")} />
     <link rel="canonical" href={canonicalURL} />
     <meta name="generator" content={Astro.generator} />
-
-    <!-- Font -->
-    <Font
-      cssVariable="--font-google-sans-code"
-      preload={[{ subset: "latin", weight: 400, style: "normal" }]}
-    />
 
     <!-- Primary meta -->
     <title>{title}</title>
@@ -78,10 +74,10 @@ const rssHref = getAssetPath("rss.xml");
       href={new URL(rssHref, Astro.site)}
     />
 
-    <!-- Filled at runtime by theme.ts to match the current background colour -->
-    <meta name="theme-color" content="" />
+    <!-- Filled synchronously before paint to match theme background -->
+    <meta name="theme-color" content="#fafafa" />
 
-    <!-- Extra head content injected by child layouts (e.g. JSON-LD, article meta) -->
+    <!-- Extra head content injected by child layouts -->
     <slot name="head" />
 
     {
@@ -94,21 +90,35 @@ const rssHref = getAssetPath("rss.xml");
     }
 
     <!--
-      Inline FOUC-prevention script: sets data-theme on <html> before
-      the browser paints. Runs synchronously, no defer/async.
+      Inline FOUC-prevention script: resolves light / dark / system
+      and sets data-theme on <html> synchronously before paint.
     -->
     <script is:inline>
       (function () {
-        const stored = localStorage.getItem("theme");
-        const prefersDark = window.matchMedia(
+        var mode = "system";
+        try {
+          var stored = localStorage.getItem("theme");
+          if (stored === "light" || stored === "dark" || stored === "system") {
+            mode = stored;
+          }
+        } catch (e) {}
+        var prefersDark = window.matchMedia(
           "(prefers-color-scheme: dark)"
         ).matches;
-        const theme = stored ?? (prefersDark ? "dark" : "light");
-        const root = document.firstElementChild;
-        root?.setAttribute("data-theme", theme);
-        root?.classList.toggle("dark", theme === "dark");
-        // Expose value so theme.ts can skip re-detection.
-        window.__theme = { value: theme };
+        var resolved =
+          mode === "system" ? (prefersDark ? "dark" : "light") : mode;
+        var root = document.documentElement;
+        root.setAttribute("data-theme", resolved);
+        root.setAttribute("data-theme-mode", mode);
+        root.classList.toggle("dark", resolved === "dark");
+        var meta = document.querySelector("meta[name='theme-color']");
+        if (meta) {
+          meta.setAttribute(
+            "content",
+            resolved === "dark" ? "#0f0f0f" : "#fafafa"
+          );
+        }
+        window.__theme = { mode: mode, value: resolved };
       })();
     </script>
 
@@ -117,7 +127,7 @@ const rssHref = getAssetPath("rss.xml");
     <CustomHead {title} {description} />
   </head>
   <body
-    class="bg-background font-app text-foreground selection:bg-accent/75 selection:text-accent-foreground flex min-h-svh flex-col"
+    class="bg-background font-app text-foreground selection:bg-accent/25 selection:text-foreground flex min-h-svh flex-col antialiased"
   >
     <slot />
     <script>

@@ -44,9 +44,9 @@ const t = useTranslations(locale);
 
   <Main
     pageTitle={`${t.pages.tagTitle}: ${tagName}`}
-    pageDesc={`${t.pages.tagDesc} "${tagName}".`}
+    pageDesc={`${t.pages.tagDesc} "${tagName}"`}
   >
-    <ul>
+    <ul class="grid grid-cols-1 gap-4">
       {page.data.map(data => <Card {...data} />)}
     </ul>
   </Main>

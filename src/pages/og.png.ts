@@ -115,7 +115,8 @@ export const GET: APIRoute = async context => {
                             type: "p",
                             props: {
                               style: { fontSize: 28, margin: 0, width: "100%" },
-                              children: config.site.description,
+                              children:
+                                "Minimal notes, essays & personal tools.",
                             },
                           },
                         ],

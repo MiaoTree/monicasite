@@ -2,20 +2,26 @@ export interface UIStrings {
   nav: {
     home: string;
     posts: string;
+    tools: string;
     tags: string;
     about: string;
     archives: string;
     search: string;
   };
+  theme: {
+    light: string;
+    dark: string;
+    system: string;
+  };
   post: {
     publishedAt: string;
     updatedAt: string;
+    readingTime: string;
     sharePostIntro: string;
     sharePostOn: string;
     sharePostViaEmail: string;
     tagLabel: string;
     backToTop: string;
-    /** Optional until v8, so older locale files still type-check. */
     tableOfContents?: string;
     goBack: string;
     editPage: string;
@@ -30,8 +36,19 @@ export interface UIStrings {
   home: {
     socialLinks: string;
     featured: string;
+    featuredTools: string;
+    allTools: string;
     recentPosts: string;
     allPosts: string;
+  };
+  tools: {
+    title: string;
+    desc: string;
+    allTags: string;
+    visitTool: string;
+    backToTools: string;
+    empty: string;
+    interactiveSlotHint: string;
   };
   footer: {
     copyright: string;
@@ -55,7 +72,6 @@ export interface UIStrings {
   };
   a11y: {
     skipToContent: string;
-    /** Optional until v8, so older locale files still type-check. */
     skipTableOfContents?: string;
     openMenu: string;
     closeMenu: string;

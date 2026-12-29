@@ -1,37 +1,21 @@
 ---
-title: "About"
-description: "A bit about me and this blog."
+title: "关于"
+description: "关于 Monica 与 monicasite 的设计理念与技术架构。"
 ---
 
-AstroPaper is a minimal, accessible and SEO-friendly blog theme built with [Astro](https://astro.build/) and [Tailwind CSS](https://tailwindcss.com/).
+欢迎来到 **monicasite**，这里是 Monica 的个人资讯与工具站点。
 
-![Astro Paper](@/assets/images/astropaper-og.jpg)
+## 为什么做这个站点
 
-AstroPaper provides a solid foundation for blogs, or even portfolios\_ with full markdown support, built-in dark mode, and a clean layout that works out-of-the-box.
+日常在移动开发、AI 工程实践与内容写作之间切换时，很多高频用到的经验笔记和小工具散落在不同平台里。这个站点把两类内容收拢到同一套极简结构中：
 
-The blog posts in this theme also serve as guides, docs or example articles\_ making AstroPaper a flexible starting point for your next content-driven site.
+- **资讯**：沉淀可复用的技术文章、工程笔记与复盘记录。
+- **工具**：整理高频使用的效率工具，并预留了用 Astro Island 逐步扩展交互式小工具的能力。
 
-## Features
+## 设计与技术选择
 
-AstroPaper comes with a set of useful features that make content publishing easy and effective:
+站点基于 Astro 7、Tailwind CSS v4 与 Pagefind 构建，遵循内容优先、低视觉噪声的设计原则：
 
-- SEO-friendly
-- Fast performance
-- Light & dark mode
-- Highly customizable
-- Organizable blog posts
-- Responsive & accessible
-- Static search with [PageFind](https://pagefind.app/)
-- Automatic social image generation
-
-and so much more.
-
-## Show your support
-
-If you like [AstroPaper](https://github.com/satnaing/astro-paper), consider giving it a star ⭐️.
-
-Found a bug 🐛 or have an improvement ✨ in mind? Feel free to open an [issue](https://github.com/satnaing/astro-paper/issues), submit a [pull request](https://github.com/satnaing/astro-paper/pulls) or start a [discussion](https://github.com/satnaing/astro-paper/discussions).
-
-If you find this theme helpful, you can also [sponsor me on GitHub](https://github.com/sponsors/satnaing) or [buy me a coffee](https://buymeacoffee.com/satnaing) to show your support — every penny counts.
-
-Kyay zuu! 🙏🏼
+- 所有文章、工具条目与页面文案统一由 Astro Content Collections + Zod Schema 管理。
+- 完整支持浅色、深色与跟随系统三种外观模式，所有界面元素通过 CSS 变量统一驱动。
+- 默认静态输出，可直接部署至 Cloudflare Pages 或 Vercel，不依赖重型后端。

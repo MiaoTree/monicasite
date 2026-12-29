@@ -1,33 +1,30 @@
-# build output
+# OS & Editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Secrets & Local Env
+.env
+.env.*
+!.env.example
+
+# AI Working Artifacts & Local Config
+.tmp/
+.claude/settings.local.json
+
+# Build & Generated Output
 dist/
-
-# generated types
 .astro/
+public/pagefind
 
-# dependencies
+# Dependencies & Logs
 node_modules/
-
-# logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-
-# environment variables
-.env
-.env.production
-
-# macOS-specific files
-.DS_Store
-
-# jetbrains setting folder
-.idea/
-
-# pagefind
-public/pagefind
-
-# pnpm
 .pnpm-store
 
-# docker compose
+# Docker
 compose.override.yaml

@@ -1,20 +1,28 @@
 @plugin "@tailwindcss/typography";
 
 @layer base {
-  /* ===== Override default Tailwind Typography styles ===== */
+  /* ===== Minimal content-first prose styles (DESIGN.md) ===== */
   .app-prose {
-    @apply prose;
+    @apply prose max-w-[65ch] leading-[1.7];
 
     h1,
     h2,
     h3,
     h4,
     th {
-      @apply text-foreground mb-3;
+      @apply text-foreground font-semibold tracking-tight;
+    }
+
+    h1 {
+      @apply text-2xl sm:text-3xl;
+    }
+
+    h2 {
+      @apply mt-10 mb-3 text-xl sm:text-2xl;
     }
 
     h3 {
-      @apply italic;
+      @apply mt-8 mb-2 text-lg;
     }
 
     p,
@@ -27,8 +35,12 @@
       @apply text-foreground;
     }
 
+    p {
+      @apply leading-[1.7];
+    }
+
     a {
-      @apply text-foreground hover:text-accent wrap-break-word decoration-dashed underline-offset-4 focus-visible:no-underline;
+      @apply text-accent decoration-border hover:decoration-accent wrap-break-word underline underline-offset-4 focus-visible:no-underline;
     }
 
     ul {
@@ -36,7 +48,7 @@
     }
 
     li {
-      @apply marker:text-accent;
+      @apply marker:text-muted-foreground;
     }
 
     hr {
@@ -44,7 +56,7 @@
     }
 
     img {
-      @apply border-border mx-auto border;
+      @apply border-border mx-auto rounded-md border;
     }
 
     img[role="button"] {
@@ -56,7 +68,7 @@
     }
 
     figcaption {
-      @apply opacity-75;
+      @apply text-muted-foreground text-sm;
     }
 
     table {
@@ -66,7 +78,7 @@
       }
 
       th {
-        @apply py-1.5;
+        @apply bg-muted/60 py-1.5;
       }
 
       th[align="center"],
@@ -94,15 +106,16 @@
     }
 
     code {
-      @apply bg-muted/75 text-foreground rounded p-1 wrap-break-word before:content-none after:content-none;
+      @apply bg-muted text-foreground rounded px-1.5 py-0.5 text-[0.9em] wrap-break-word before:content-none after:content-none;
+      font-family: var(--font-mono);
     }
 
     .astro-code code {
-      @apply flex-[1_0_100%] bg-inherit p-0;
+      @apply flex-[1_0_100%] bg-inherit p-0 text-sm;
     }
 
     blockquote {
-      @apply border-s-accent/80 wrap-break-word opacity-80;
+      @apply border-s-accent/70 text-muted-foreground wrap-break-word not-italic;
     }
 
     details:not(.callout) {
@@ -114,13 +127,14 @@
     }
 
     pre {
-      @apply focus-visible:outline-accent focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-dashed;
+      @apply border-border focus-visible:outline-accent rounded-md border focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-dashed;
     }
   }
 
   /* ===== Code Blocks & Syntax Highlighting ===== */
   .astro-code {
-    @apply outline-border flex border bg-(--shiki-light-bg) text-(--shiki-light) [&_span]:text-(--shiki-light);
+    @apply border-border flex rounded-md border bg-(--shiki-light-bg) text-(--shiki-light) [&_span]:text-(--shiki-light);
+    font-family: var(--font-mono);
   }
 
   html[data-theme="dark"] .astro-code {
@@ -128,7 +142,6 @@
   }
 
   /* Styles for Shiki transformers */
-  /* https://shiki.style/packages/transformers */
   .astro-code {
     .line.diff.add {
       @apply relative inline-block w-full bg-green-400/20 before:absolute before:-left-3 before:text-green-500 before:content-['+'];

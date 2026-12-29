@@ -1,69 +1,106 @@
+export type ThemeMode = "light" | "dark" | "system";
+export type ResolvedTheme = "light" | "dark";
+
 const THEME_KEY = "theme";
-const LIGHT = "light";
-const DARK = "dark";
+const VALID_MODES: readonly ThemeMode[] = ["light", "dark", "system"];
+const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
-function getPreferredTheme(): string {
-  const stored = localStorage.getItem(THEME_KEY);
-  if (stored) return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? DARK
-    : LIGHT;
+function isThemeMode(value: string | null | undefined): value is ThemeMode {
+  return value === "light" || value === "dark" || value === "system";
 }
 
-// Reuse the value already set by the inline FOUC-prevention script if available.
-let themeValue: string =
-  (window as unknown as { __theme?: { value: string } }).__theme?.value ??
-  getPreferredTheme();
-
-function persist(): void {
-  localStorage.setItem(THEME_KEY, themeValue);
-  reflect();
+function readStoredMode(): ThemeMode {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (isThemeMode(stored)) return stored;
+  } catch {
+    // Ignore storage access errors (e.g. privacy mode).
+  }
+  return "system";
 }
 
-function reflect(): void {
-  const root = document.firstElementChild;
-  root?.setAttribute("data-theme", themeValue);
-  root?.classList.toggle("dark", themeValue === DARK);
-  document.querySelector("#theme-btn")?.setAttribute("aria-label", themeValue);
+function resolveTheme(mode: ThemeMode): ResolvedTheme {
+  if (mode === "light" || mode === "dark") return mode;
+  return mediaQuery.matches ? "dark" : "light";
+}
 
-  // Fill <meta name="theme-color"> with the computed background colour so
-  // Android's browser chrome matches the page background.
-  const bg = window.getComputedStyle(document.body).backgroundColor;
-  document
+let themeMode: ThemeMode =
+  (window as unknown as { __theme?: { mode?: ThemeMode } }).__theme?.mode ??
+  readStoredMode();
+
+function applyTheme(targetDocument: Document = document): void {
+  const resolved = resolveTheme(themeMode);
+  const root = targetDocument.documentElement;
+  root.setAttribute("data-theme", resolved);
+  root.setAttribute("data-theme-mode", themeMode);
+  root.classList.toggle("dark", resolved === "dark");
+
+  const themeColor = resolved === "dark" ? "#0f0f0f" : "#fafafa";
+  targetDocument
     .querySelector("meta[name='theme-color']")
-    ?.setAttribute("content", bg);
-}
+    ?.setAttribute("content", themeColor);
 
-function setup(): void {
-  reflect();
-  document.querySelector("#theme-btn")?.addEventListener("click", () => {
-    themeValue = themeValue === LIGHT ? DARK : LIGHT;
-    persist();
+  const buttons = targetDocument.querySelectorAll<HTMLButtonElement>(
+    "[data-theme-option]"
+  );
+  buttons.forEach(btn => {
+    const option = btn.dataset.themeOption;
+    const isActive = option === themeMode;
+    btn.setAttribute("aria-pressed", String(isActive));
+    btn.dataset.active = String(isActive);
   });
 }
 
-setup();
+function setThemeMode(mode: ThemeMode): void {
+  if (!VALID_MODES.includes(mode)) return;
+  themeMode = mode;
+  try {
+    localStorage.setItem(THEME_KEY, mode);
+  } catch {
+    // Ignore storage write errors.
+  }
+  (
+    window as unknown as { __theme?: { mode: ThemeMode; value: ResolvedTheme } }
+  ).__theme = {
+    mode: themeMode,
+    value: resolveTheme(themeMode),
+  };
+  applyTheme();
+}
 
-// Re-run after View Transitions navigation.
-document.addEventListener("astro:after-swap", setup);
+function bindThemeToggle(): void {
+  applyTheme();
+  const buttons = document.querySelectorAll<HTMLButtonElement>(
+    "[data-theme-option]"
+  );
+  buttons.forEach(btn => {
+    if (btn.dataset.themeBound === "true") return;
+    btn.dataset.themeBound = "true";
+    btn.addEventListener("click", () => {
+      const option = btn.dataset.themeOption;
+      if (isThemeMode(option)) {
+        setThemeMode(option);
+      }
+    });
+  });
+}
 
-// Carry the theme-color value across View Transitions to prevent the
-// Android navigation bar from flashing during page transitions.
+bindThemeToggle();
+
+// Apply theme immediately to the incoming document during View Transitions.
 document.addEventListener("astro:before-swap", event => {
-  const color = document
-    .querySelector("meta[name='theme-color']")
-    ?.getAttribute("content");
-  if (color) {
-    (event as { newDocument: Document }).newDocument
-      .querySelector("meta[name='theme-color']")
-      ?.setAttribute("content", color);
+  const newDoc = (event as unknown as { newDocument?: Document }).newDocument;
+  if (newDoc) {
+    applyTheme(newDoc);
   }
 });
 
-// Sync with OS-level dark/light preference changes.
-window
-  .matchMedia("(prefers-color-scheme: dark)")
-  .addEventListener("change", ({ matches }) => {
-    themeValue = matches ? DARK : LIGHT;
-    persist();
-  });
+// Re-bind toggle buttons after View Transitions swap.
+document.addEventListener("astro:after-swap", bindThemeToggle);
+
+// React to OS color-scheme changes only when in "system" mode.
+mediaQuery.addEventListener("change", () => {
+  if (themeMode === "system") {
+    applyTheme();
+  }
+});

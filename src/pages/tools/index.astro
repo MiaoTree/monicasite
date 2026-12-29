@@ -1,0 +1,113 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Main from "@/components/Main.astro";
+import Footer from "@/components/Footer.astro";
+import ToolCard from "@/components/ToolCard.astro";
+import { getSortedTools } from "@/utils/getSortedTools";
+import { useTranslations } from "@/i18n";
+import config from "@/config";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+
+const tools = getSortedTools(await getCollection("tools"));
+const allTags = Array.from(
+  new Set(tools.flatMap(({ data }) => data.tags))
+).sort((a, b) => a.localeCompare(b, "zh-CN"));
+---
+
+<Layout
+  title={`${t.tools.title} | ${config.site.title}`}
+  description={t.tools.desc}
+>
+  <Header />
+
+  <Breadcrumb />
+
+  <Main pageTitle={t.tools.title} pageDesc={t.tools.desc}>
+    {
+      allTags.length > 0 && (
+        <div
+          id="tool-tag-filters"
+          class="mb-6 flex flex-wrap gap-2"
+          role="group"
+          aria-label={t.post.tagLabel}
+        >
+          <button
+            type="button"
+            data-filter-tag="all"
+            data-active="true"
+            aria-pressed="true"
+            class="border-border bg-card text-muted-foreground hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 text-xs font-medium"
+          >
+            {t.tools.allTags}
+          </button>
+          {allTags.map(tag => (
+            <button
+              type="button"
+              data-filter-tag={tag}
+              data-active="false"
+              aria-pressed="false"
+              class="border-border bg-card text-muted-foreground hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 text-xs font-medium"
+            >
+              #{tag}
+            </button>
+          ))}
+        </div>
+      )
+    }
+
+    {
+      tools.length > 0 ? (
+        <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {tools.map(tool => (
+            <ToolCard variant="h2" {...tool} />
+          ))}
+        </ul>
+      ) : (
+        <p class="text-muted-foreground text-sm">{t.tools.empty}</p>
+      )
+    }
+  </Main>
+
+  <Footer />
+</Layout>
+
+<script>
+  function initToolFilters() {
+    const filterBar = document.getElementById("tool-tag-filters");
+    if (!filterBar || filterBar.dataset.bound === "true") return;
+    filterBar.dataset.bound = "true";
+
+    const buttons = Array.from(
+      filterBar.querySelectorAll<HTMLButtonElement>("[data-filter-tag]")
+    );
+    const cards = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-tool-card]")
+    );
+
+    buttons.forEach(button => {
+      button.addEventListener("click", () => {
+        const selected = button.dataset.filterTag ?? "all";
+
+        buttons.forEach(btn => {
+          const active = btn.dataset.filterTag === selected;
+          btn.dataset.active = String(active);
+          btn.setAttribute("aria-pressed", String(active));
+        });
+
+        cards.forEach(card => {
+          const cardTags = (card.dataset.tags ?? "").split(",").filter(Boolean);
+          const visible = selected === "all" || cardTags.includes(selected);
+          card.hidden = !visible;
+        });
+      });
+    });
+  }
+
+  initToolFilters();
+  document.addEventListener("astro:after-swap", initToolFilters);
+</script>
