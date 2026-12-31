@@ -23,6 +23,7 @@ const backUrl = config.features.showBackButton
   : getRelativeLocaleUrl(locale, "");
 
 const pagefindBundlePath = getAssetPath("pagefind/");
+const newsSearchUrl = getRelativeLocaleUrl(locale, "news/search");
 
 const t = useTranslations(locale);
 ---
@@ -33,6 +34,23 @@ const t = useTranslations(locale);
   <Breadcrumb />
 
   <Main pageTitle={t.pages.searchTitle} pageDesc={t.pages.searchDesc}>
+    <div
+      class="border-border bg-card mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm"
+    >
+      <span class="text-muted-foreground">
+        本页检索手写文章与工具；如需检索 HorizonTomorrow
+        公开资讯，请切换至资讯搜索。
+      </span>
+      <a
+        id="switch-to-news-search"
+        href={newsSearchUrl}
+        data-base-href={newsSearchUrl}
+        class="text-accent font-medium hover:underline"
+      >
+        切换到资讯搜索 &rarr;
+      </a>
+    </div>
+
     <div
       id="pagefind-search"
       transition:persist
@@ -74,6 +92,18 @@ const t = useTranslations(locale);
       }
 
       // Init pagefind ui
+      const newsLink = document.querySelector<HTMLAnchorElement>(
+        "#switch-to-news-search"
+      );
+      const syncNewsSearchHref = (term: string) => {
+        if (!newsLink) return;
+        const baseHref = newsLink.dataset.baseHref ?? "/news/search/";
+        const trimmed = term.trim();
+        newsLink.href = trimmed
+          ? `${baseHref}?q=${encodeURIComponent(trimmed)}`
+          : baseHref;
+      };
+
       const search = new PagefindUI({
         element: "#pagefind-search",
         bundlePath,
@@ -86,6 +116,7 @@ const t = useTranslations(locale);
           const backUrl =
             pageFindSearch?.dataset?.backurl ?? window.location.pathname;
           sessionStorage.setItem("backUrl", `${backUrl}?${params.toString()}`);
+          syncNewsSearchHref(term);
 
           return term;
         },
@@ -94,6 +125,7 @@ const t = useTranslations(locale);
       // If search param exists (eg: search?q=astro), trigger search
       const query = params.get("q");
       if (query) {
+        syncNewsSearchHref(query);
         search.triggerSearch(query);
       }
 

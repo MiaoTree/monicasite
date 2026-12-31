@@ -1,6 +1,7 @@
 export interface UIStrings {
   nav: {
     home: string;
+    news: string;
     posts: string;
     tools: string;
     tags: string;
@@ -36,6 +37,8 @@ export interface UIStrings {
   home: {
     socialLinks: string;
     featured: string;
+    featuredNews: string;
+    allNews: string;
     featuredTools: string;
     allTools: string;
     recentPosts: string;

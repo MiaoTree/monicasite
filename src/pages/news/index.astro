@@ -1,0 +1,716 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Footer from "@/components/Footer.astro";
+import NewsCard from "@/components/NewsCard.astro";
+import NewsTimeBar from "@/components/NewsTimeBar.astro";
+import config from "@/config";
+import { getAssetPath } from "@/utils/withBase";
+import {
+  formatShanghaiDateTime,
+  getNewsStore,
+  NEWS_COVERAGE_META,
+  NEWS_TOPIC_META,
+} from "@/utils/news";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const store = getNewsStore();
+
+const displayedEvents = [...store.featuredEvents, ...store.progressEvents];
+const availableTags = Array.from(
+  new Set(displayedEvents.flatMap(evt => evt.tags))
+).sort((a, b) => a.localeCompare(b, "zh-CN"));
+
+const coverageMeta = store.coverage
+  ? NEWS_COVERAGE_META[store.coverage]
+  : null;
+
+const manifestUrl = getAssetPath("news/index/manifest.json");
+const indexBaseUrl = getAssetPath("news/index/");
+const eventBaseUrl = getRelativeLocaleUrl(locale, "news/event/");
+const topicBaseUrl = getRelativeLocaleUrl(locale, "news/topic/");
+const archiveBaseUrl = getRelativeLocaleUrl(locale, "news/archive/");
+---
+
+<Layout
+  title={`资讯 | ${config.site.title}`}
+  description="由 HorizonTomorrow 提供的已审核技术与行业资讯，按读者当地时区动态展示。"
+>
+  <Header />
+
+  <Breadcrumb />
+
+  <main
+    id="main-content"
+    class="app-layout py-6"
+    data-pagefind-ignore
+    data-news-home
+    data-news-enabled={String(store.enabled)}
+    data-schema-version={store.schemaVersion ? String(store.schemaVersion) : ""}
+    data-manifest-url={manifestUrl}
+    data-index-base-url={indexBaseUrl}
+    data-event-base-url={eventBaseUrl}
+    data-topic-base-url={topicBaseUrl}
+    data-archive-base-url={archiveBaseUrl}
+    data-updated-at={store.updatedAt ?? ""}
+    data-coverage={store.coverage ?? ""}
+  >
+    <header class="border-border border-b pb-6">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h1
+          class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl"
+        >
+          资讯
+        </h1>
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <a
+            href={getRelativeLocaleUrl(locale, "news/archive")}
+            class="text-muted-foreground hover:text-accent"
+          >
+            按月归档
+          </a>
+          <a
+            href={getRelativeLocaleUrl(locale, "news/search")}
+            class="text-muted-foreground hover:text-accent"
+          >
+            资讯搜索
+          </a>
+        </div>
+      </div>
+
+      <NewsTimeBar showViewToggle={store.schemaVersion !== 1} />
+
+      <div
+        id="news-window-meta"
+        class="text-muted-foreground mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm"
+      >
+        {
+          store.currentIssueDate && (
+            <span class="font-mono tabular-nums">
+              本期：{store.currentIssueDate}
+            </span>
+          )
+        }
+        <span id="news-active-window" class="text-foreground font-mono font-medium tabular-nums">
+          {store.schemaVersion === 2 ? "正在计算当地时段…" : ""}
+        </span>
+        {
+          store.updatedAt && (
+            <span class="font-mono tabular-nums">
+              最后更新：
+              <time
+                datetime={store.updatedAt}
+                data-news-time
+                data-time-kind="updated"
+              >
+                {formatShanghaiDateTime(store.updatedAt)}
+              </time>
+            </span>
+          )
+        }
+        {
+          coverageMeta && (
+            <span
+              id="news-coverage-badge"
+              class="bg-muted text-foreground rounded px-2 py-0.5 text-xs"
+            >
+              {coverageMeta.label}
+            </span>
+          )
+        }
+      </div>
+
+      <p
+        id="news-stale-banner"
+        hidden
+        role="status"
+        class="border-border bg-card text-foreground mt-3 rounded-md border px-3.5 py-2.5 text-xs leading-relaxed"
+      >
+      </p>
+
+      {
+        coverageMeta && store.coverage !== "complete" && (
+          <p
+            id="news-coverage-banner"
+            class="border-border bg-card text-muted-foreground mt-3 rounded-md border px-3.5 py-2.5 text-xs leading-relaxed"
+          >
+            {coverageMeta.hint}
+          </p>
+        )
+      }
+
+      <nav
+        aria-label="资讯栏目"
+        class="mt-4 flex flex-wrap items-center gap-2 text-xs"
+      >
+        <span
+          class="border-accent text-accent bg-card rounded-md border px-2.5 py-1 font-medium"
+        >
+          全部
+        </span>
+        {
+          store.activeTopics.map(sec => (
+            <a
+              href={getRelativeLocaleUrl(locale, `news/topic/${sec}`)}
+              class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground rounded-md border px-2.5 py-1"
+            >
+              {NEWS_TOPIC_META[sec].label}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+
+    {
+      !store.enabled ? (
+        <section
+          id="news-disabled-state"
+          class="border-border bg-card mt-8 rounded-lg border p-6"
+        >
+          <p class="text-foreground text-sm font-medium">
+            资讯模块当前未启用。
+          </p>
+          <p class="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+            当前为独立站点模式（未配置公开资讯快照）。普通文章、工具页与站内搜索保持正常可用。
+          </p>
+        </section>
+      ) : (
+        <>
+          <section
+            id="news-load-error"
+            hidden
+            role="alert"
+            class="border-border bg-card mt-8 rounded-lg border p-6"
+          >
+            <p class="text-foreground text-sm font-medium">资讯数据加载失败</p>
+            <p
+              id="news-load-error-msg"
+              class="text-muted-foreground mt-1.5 text-xs leading-relaxed"
+            >
+              无法读取公开资讯索引分片，请稍后重试。
+            </p>
+            <button
+              type="button"
+              id="news-load-retry"
+              class="border-border bg-background text-foreground hover:border-accent mt-3 rounded-md border px-3 py-1.5 text-xs font-medium"
+            >
+              重试加载
+            </button>
+          </section>
+
+          <section
+            id="news-empty-window"
+            hidden={store.schemaVersion === 1 && displayedEvents.length > 0}
+            class="border-border bg-card mt-8 rounded-lg border p-6"
+          >
+            <p
+              id="news-empty-title"
+              class="text-foreground text-sm font-medium"
+            >
+              当前时段暂无资讯。
+            </p>
+            <p
+              id="news-empty-desc"
+              class="text-muted-foreground mt-1.5 text-xs leading-relaxed"
+            >
+              空窗不会借用上一期内容。可切换为「最近 24 小时」或浏览按月归档查看历史公开资讯。
+            </p>
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-xs">
+              <button
+                type="button"
+                id="news-empty-switch-rolling"
+                class="border-border bg-background text-foreground hover:border-accent rounded-md border px-3 py-1.5 font-medium"
+              >
+                切换到最近 24 小时
+              </button>
+              <a
+                href={getRelativeLocaleUrl(locale, "news/archive")}
+                class="text-muted-foreground hover:text-accent"
+              >
+                查看按月归档 &rarr;
+              </a>
+            </div>
+          </section>
+
+          <section
+            id="news-controls-bar"
+            aria-label="筛选与排序"
+            hidden={store.schemaVersion === 1 && displayedEvents.length === 0}
+            class="mt-6 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div
+              id="news-tag-filters"
+              class="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="按标签筛选"
+            >
+              <button
+                type="button"
+                data-news-filter-tag="all"
+                data-active="true"
+                aria-pressed="true"
+                class="border-border bg-card text-muted-foreground hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 text-xs font-medium"
+              >
+                全部标签
+              </button>
+              {store.schemaVersion === 1 &&
+                availableTags.map(tag => (
+                  <button
+                    type="button"
+                    data-news-filter-tag={tag}
+                    data-active="false"
+                    aria-pressed="false"
+                    class="border-border bg-card text-muted-foreground hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 text-xs font-medium"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+            </div>
+
+            <div
+              id="news-sort-controls"
+              class="border-border bg-card inline-flex items-center gap-0.5 rounded-md border p-0.5 text-xs"
+              role="group"
+              aria-label="排序方式"
+            >
+              <button
+                type="button"
+                data-news-sort="importance"
+                data-active="true"
+                aria-pressed="true"
+                class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground rounded px-2.5 py-1 font-medium"
+              >
+                重要度
+              </button>
+              <button
+                type="button"
+                data-news-sort="time"
+                data-active="false"
+                aria-pressed="false"
+                class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground rounded px-2.5 py-1 font-medium"
+              >
+                时间
+              </button>
+            </div>
+          </section>
+
+          <section
+            id="news-featured"
+            hidden={store.schemaVersion === 1 && store.featuredEvents.length === 0}
+            class="mt-8"
+          >
+            <h2
+              id="news-featured-heading"
+              class="text-foreground mb-4 text-lg font-semibold tracking-tight"
+            >
+              当期精选
+            </h2>
+            <ul id="news-featured-list" data-news-list class="grid grid-cols-1 gap-4">
+              {store.featuredEvents.map(evt => (
+                <NewsCard event={evt} variant="h3" />
+              ))}
+            </ul>
+          </section>
+
+          <section
+            id="news-remaining"
+            hidden={store.schemaVersion === 1 && store.progressEvents.length === 0}
+            class="mt-10"
+          >
+            <h2
+              id="news-remaining-heading"
+              class="text-foreground mb-4 text-lg font-semibold tracking-tight"
+            >
+              {store.schemaVersion === 1 ? "最新进展" : "当期其余资讯"}
+            </h2>
+            <ul id="news-remaining-list" data-news-list class="grid grid-cols-1 gap-4">
+              {store.progressEvents.map(evt => (
+                <NewsCard event={evt} variant="h3" />
+              ))}
+            </ul>
+          </section>
+
+          <section id="news-revisions" hidden class="mt-10">
+            <h2 class="text-foreground mb-1 text-lg font-semibold tracking-tight">
+              旧闻最新进展
+            </h2>
+            <p class="text-muted-foreground mb-4 text-xs">
+              以下为过往已发布事件在最近 24 小时内的新修订，单列展示，不混入当期时段。
+            </p>
+            <ul id="news-revisions-list" data-news-list class="grid grid-cols-1 gap-4"></ul>
+          </section>
+
+          <p
+            id="news-filter-empty"
+            hidden
+            class="text-muted-foreground mt-8 text-sm"
+          >
+            当前标签下暂无匹配资讯。
+          </p>
+        </>
+      )
+    }
+  </main>
+
+  <Footer />
+</Layout>
+
+<script>
+  import {
+    attachNewsLifecycle,
+    fetchNewsManifest,
+    fetchNewsShards,
+    formatAllLocalTimes,
+    getReaderContext,
+    isSnapshotStale,
+    renderNewsCardElement,
+    setUserViewMode,
+  } from "@/utils/newsClient";
+  import type { NewsSearchRecord } from "@/utils/news";
+  import {
+    filterEventsForRolling,
+    filterEventsForWindow,
+    formatDateTimeInTimeZone,
+    getRevisionUpdates,
+    getUtcMonthsForUtcRange,
+    resolveCurrentWindow,
+  } from "@/utils/newsTime";
+
+  function initNewsHome() {
+    const main = document.querySelector<HTMLElement>("[data-news-home]");
+    if (!main || main.dataset.bound === "true") return;
+    main.dataset.bound = "true";
+
+    const enabled = main.dataset.newsEnabled === "true";
+    const schemaVersion = Number(main.dataset.schemaVersion || "0");
+    const manifestUrl = main.dataset.manifestUrl ?? "/news/index/manifest.json";
+    const indexBaseUrl = main.dataset.indexBaseUrl ?? "/news/index/";
+    const eventBaseUrl = main.dataset.eventBaseUrl ?? "/news/event/";
+    const topicBaseUrl = main.dataset.topicBaseUrl ?? "/news/topic/";
+
+    const activeWindowEl = document.getElementById("news-active-window");
+    const staleBanner = document.getElementById("news-stale-banner");
+    const loadErrorEl = document.getElementById("news-load-error");
+    const loadErrorMsgEl = document.getElementById("news-load-error-msg");
+    const retryBtn = document.getElementById("news-load-retry");
+    const emptyWindowEl = document.getElementById("news-empty-window");
+    const emptyTitleEl = document.getElementById("news-empty-title");
+    const emptyDescEl = document.getElementById("news-empty-desc");
+    const switchRollingBtn = document.getElementById("news-empty-switch-rolling");
+    const controlsBar = document.getElementById("news-controls-bar");
+    const tagBar = document.getElementById("news-tag-filters");
+    const sortBar = document.getElementById("news-sort-controls");
+    const featuredSection = document.getElementById("news-featured");
+    const featuredList = document.getElementById("news-featured-list");
+    const remainingSection = document.getElementById("news-remaining");
+    const remainingList = document.getElementById("news-remaining-list");
+    const revisionsSection = document.getElementById("news-revisions");
+    const revisionsList = document.getElementById("news-revisions-list");
+    const filterEmptyEl = document.getElementById("news-filter-empty");
+
+    let activeTag = "all";
+    let activeSort: "importance" | "time" = "importance";
+    let nextBoundaryMs: number | null = null;
+
+    function applyTagAndSortToDom() {
+      const lists = [featuredList, remainingList, revisionsList].filter(
+        (el): el is HTMLElement => Boolean(el)
+      );
+      let visibleCount = 0;
+
+      for (const list of lists) {
+        const items = Array.from(
+          list.querySelectorAll<HTMLLIElement>("[data-news-card]")
+        );
+        items.sort((a, b) => {
+          if (activeSort === "time") {
+            const diff =
+              Number(b.dataset.time ?? 0) - Number(a.dataset.time ?? 0);
+            if (diff !== 0) return diff;
+            return (a.dataset.id ?? "").localeCompare(b.dataset.id ?? "");
+          }
+          const orderDiff =
+            Number(a.dataset.order ?? 0) - Number(b.dataset.order ?? 0);
+          if (orderDiff !== 0) return orderDiff;
+          return (a.dataset.id ?? "").localeCompare(b.dataset.id ?? "");
+        });
+
+        for (const item of items) {
+          list.appendChild(item);
+          const tags = (item.dataset.tags ?? "").split(",").filter(Boolean);
+          const visible = activeTag === "all" || tags.includes(activeTag);
+          item.hidden = !visible;
+          if (visible) visibleCount += 1;
+        }
+      }
+
+      if (filterEmptyEl) {
+        const hasAnyRendered = lists.some(
+          l => l.querySelectorAll("[data-news-card]").length > 0
+        );
+        filterEmptyEl.hidden = !hasAnyRendered || visibleCount > 0;
+      }
+    }
+
+    function rebuildTagButtons(records: NewsSearchRecord[]) {
+      if (!tagBar) return;
+      const tags = Array.from(
+        new Set(records.flatMap(r => r.tags))
+      ).sort((a, b) => a.localeCompare(b, "zh-CN"));
+
+      if (activeTag !== "all" && !tags.includes(activeTag)) {
+        activeTag = "all";
+      }
+
+      tagBar.textContent = "";
+      const makeBtn = (value: string, label: string) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.newsFilterTag = value;
+        const isActive = activeTag === value;
+        btn.dataset.active = String(isActive);
+        btn.setAttribute("aria-pressed", String(isActive));
+        btn.className =
+          "border-border bg-card text-muted-foreground hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 text-xs font-medium";
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          activeTag = value;
+          tagBar
+            .querySelectorAll<HTMLButtonElement>("[data-news-filter-tag]")
+            .forEach(b => {
+              const active = b.dataset.newsFilterTag === activeTag;
+              b.dataset.active = String(active);
+              b.setAttribute("aria-pressed", String(active));
+            });
+          applyTagAndSortToDom();
+        });
+        return btn;
+      };
+
+      tagBar.appendChild(makeBtn("all", "全部标签"));
+      for (const t of tags) {
+        tagBar.appendChild(makeBtn(t, `#${t}`));
+      }
+    }
+
+    if (sortBar) {
+      const sortButtons = Array.from(
+        sortBar.querySelectorAll<HTMLButtonElement>("[data-news-sort]")
+      );
+      sortButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeSort = btn.dataset.newsSort === "time" ? "time" : "importance";
+          sortButtons.forEach(b => {
+            const active = b.dataset.newsSort === activeSort;
+            b.dataset.active = String(active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+          applyTagAndSortToDom();
+        });
+      });
+    }
+
+    if (switchRollingBtn) {
+      switchRollingBtn.addEventListener("click", () => {
+        setUserViewMode("rolling", 24);
+      });
+    }
+
+    async function recompute(forceRefresh = false) {
+      const ctx = getReaderContext();
+      const tz = ctx.tz.timeZone;
+
+      formatAllLocalTimes(main!, tz, ctx.tz.fallbackNotice);
+
+      if (!enabled) return;
+
+      // v1 compatibility mode: keep static issue layout, just localize timestamps
+      if (schemaVersion === 1) {
+        nextBoundaryMs = null;
+        const v1TagBtns = tagBar?.querySelectorAll<HTMLButtonElement>(
+          "[data-news-filter-tag]"
+        );
+        v1TagBtns?.forEach(btn => {
+          if (btn.dataset.v1Bound === "true") return;
+          btn.dataset.v1Bound = "true";
+          btn.addEventListener("click", () => {
+            activeTag = btn.dataset.newsFilterTag ?? "all";
+            v1TagBtns.forEach(b => {
+              const active = b.dataset.newsFilterTag === activeTag;
+              b.dataset.active = String(active);
+              b.setAttribute("aria-pressed", String(active));
+            });
+            applyTagAndSortToDom();
+          });
+        });
+        return;
+      }
+
+      try {
+        const manifest = await fetchNewsManifest(manifestUrl, forceRefresh);
+        if (loadErrorEl) loadErrorEl.hidden = true;
+
+        if (staleBanner) {
+          if (isSnapshotStale(manifest, ctx.visitNowMs) && manifest.updated_at) {
+            staleBanner.textContent = `快照可能已过期：最后成功更新于 ${formatDateTimeInTimeZone(manifest.updated_at, tz)}（${tz}）。`;
+            staleBanner.hidden = false;
+          } else {
+            staleBanner.hidden = true;
+          }
+        }
+
+        // Compute active window or rolling range (resolveCurrentWindow once per recompute)
+        let startUtcMs: number;
+        let endUtcMs: number;
+        let windowSummaryText: string;
+        const resolvedWin =
+          ctx.viewMode === "rolling"
+            ? null
+            : resolveCurrentWindow(ctx.visitNowMs, tz, ctx.windows);
+
+        if (ctx.viewMode === "rolling") {
+          startUtcMs = ctx.visitNowMs - ctx.rollingHours * 3600_000;
+          endUtcMs = ctx.visitNowMs;
+          nextBoundaryMs = null;
+          windowSummaryText = `最近 ${ctx.rollingHours} 小时 · 截至 ${formatDateTimeInTimeZone(ctx.visitNowMs, tz)}（${tz}）`;
+        } else {
+          startUtcMs = resolvedWin!.startUtcMs;
+          endUtcMs = resolvedWin!.endUtcMs;
+          nextBoundaryMs = ctx.isFixedClock ? null : resolvedWin!.endUtcMs;
+          windowSummaryText = `${resolvedWin!.localDate} · ${resolvedWin!.window.label}（${resolvedWin!.window.start}–${resolvedWin!.window.end} · ${tz}）`;
+        }
+
+        if (activeWindowEl) {
+          activeWindowEl.textContent = windowSummaryText;
+        }
+
+        // Load all UTC shards covering [min(startUtcMs, visitNow - 24h), endUtcMs]
+        // plus recent shards so revision updates (24h lookback) are also found.
+        const shardRangeStart = Math.min(startUtcMs, ctx.visitNowMs - 48 * 3600_000);
+        const neededUtcMonths = new Set(
+          getUtcMonthsForUtcRange(shardRangeStart, endUtcMs)
+        );
+        // Also include latest 2 manifest shards so old revised events (published earlier, revised within 24h) can be surfaced
+        for (const entry of manifest.months.slice(0, 2)) {
+          neededUtcMonths.add(entry.month);
+        }
+
+        const { records } = await fetchNewsShards(
+          manifest,
+          indexBaseUrl,
+          Array.from(neededUtcMonths)
+        );
+
+        const currentItems: NewsSearchRecord[] =
+          ctx.viewMode === "rolling"
+            ? filterEventsForRolling(records, ctx.visitNowMs, ctx.rollingHours)
+            : filterEventsForWindow(records, resolvedWin!, ctx.visitNowMs);
+
+        // Preserve producer order (ascending `order`)
+        currentItems.sort((a, b) => {
+          if (a.order !== b.order) return a.order - b.order;
+          return a.id.localeCompare(b.id);
+        });
+
+        const currentIds = new Set(currentItems.map(r => r.id));
+        const revisionUpdates = getRevisionUpdates(
+          records,
+          currentIds,
+          ctx.visitNowMs,
+          24
+        );
+
+        const featured = currentItems.slice(0, 3);
+        const remaining = currentItems.slice(3);
+
+        const renderOpts = {
+          timeZone: tz,
+          eventBaseUrl,
+          topicBaseUrl,
+          headingTag: "h3" as const,
+        };
+
+        if (featuredList) {
+          featuredList.textContent = "";
+          for (const rec of featured) {
+            featuredList.appendChild(renderNewsCardElement(rec, renderOpts));
+          }
+        }
+        if (remainingList) {
+          remainingList.textContent = "";
+          for (const rec of remaining) {
+            remainingList.appendChild(renderNewsCardElement(rec, renderOpts));
+          }
+        }
+        if (revisionsList) {
+          revisionsList.textContent = "";
+          for (const rec of revisionUpdates) {
+            revisionsList.appendChild(renderNewsCardElement(rec, renderOpts));
+          }
+        }
+
+        if (featuredSection) featuredSection.hidden = featured.length === 0;
+        if (remainingSection) remainingSection.hidden = remaining.length === 0;
+        if (revisionsSection)
+          revisionsSection.hidden = revisionUpdates.length === 0;
+
+        const hasCurrent = currentItems.length > 0;
+        const hasAny = hasCurrent || revisionUpdates.length > 0;
+
+        if (controlsBar) controlsBar.hidden = !hasAny;
+
+        if (emptyWindowEl) {
+          emptyWindowEl.hidden = hasCurrent;
+          if (!hasCurrent) {
+            if (emptyTitleEl) {
+              emptyTitleEl.textContent =
+                ctx.viewMode === "rolling"
+                  ? `最近 ${ctx.rollingHours} 小时暂无资讯。`
+                  : `当前时段（${windowSummaryText}）暂无资讯。`;
+            }
+            if (emptyDescEl) {
+              const lastUpd = manifest.updated_at
+                ? `最后成功更新于 ${formatDateTimeInTimeZone(manifest.updated_at, tz)}（${tz}）。`
+                : "";
+              emptyDescEl.textContent = `${lastUpd}空窗不会借用上一期内容，可切换视图或浏览历史归档。`;
+            }
+            if (switchRollingBtn) {
+              switchRollingBtn.hidden = ctx.viewMode === "rolling";
+            }
+          }
+        }
+
+        rebuildTagButtons([...currentItems, ...revisionUpdates]);
+        applyTagAndSortToDom();
+      } catch (err) {
+        if (loadErrorEl) loadErrorEl.hidden = false;
+        if (loadErrorMsgEl) {
+          loadErrorMsgEl.textContent =
+            err instanceof Error ? err.message : "资讯索引加载失败，请重试。";
+        }
+        if (featuredSection) featuredSection.hidden = true;
+        if (remainingSection) remainingSection.hidden = true;
+        if (revisionsSection) revisionsSection.hidden = true;
+        if (emptyWindowEl) emptyWindowEl.hidden = true;
+        if (controlsBar) controlsBar.hidden = true;
+      }
+    }
+
+    if (retryBtn) {
+      retryBtn.addEventListener("click", () => {
+        void recompute(true);
+      });
+    }
+
+    void recompute();
+    attachNewsLifecycle({
+      onRecompute: () => recompute(false),
+      getNextBoundaryMs: () => nextBoundaryMs,
+    });
+  }
+
+  initNewsHome();
+  document.addEventListener("astro:after-swap", initNewsHome);
+</script>

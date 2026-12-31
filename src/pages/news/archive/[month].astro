@@ -1,0 +1,305 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Footer from "@/components/Footer.astro";
+import NewsCard from "@/components/NewsCard.astro";
+import NewsTimeBar from "@/components/NewsTimeBar.astro";
+import config from "@/config";
+import { getAssetPath } from "@/utils/withBase";
+import { getNewsStore, NEWS_COVERAGE_META } from "@/utils/news";
+
+export function getStaticPaths() {
+  const store = getNewsStore();
+  return store.archiveMonths.map(month => ({
+    params: { month },
+    props: { month },
+  }));
+}
+
+type Props = {
+  month: string;
+};
+
+const { month } = Astro.props;
+const locale = Astro.currentLocale ?? config.site.lang;
+const store = getNewsStore();
+const monthIssues = store.issuesByMonth.get(month) ?? [];
+const monthEvents = store.eventsByMonth.get(month) ?? [];
+
+const manifestUrl = getAssetPath("news/index/manifest.json");
+const indexBaseUrl = getAssetPath("news/index/");
+const eventBaseUrl = getRelativeLocaleUrl(locale, "news/event/");
+const topicBaseUrl = getRelativeLocaleUrl(locale, "news/topic/");
+---
+
+<Layout
+  title={`${month} 资讯归档 | ${config.site.title}`}
+  description={`${month} 月份公开资讯归档，按访客当地时区动态分组。`}
+>
+  <Header />
+
+  <Breadcrumb />
+
+  <main
+    id="main-content"
+    class="app-layout py-6"
+    data-pagefind-ignore
+    data-news-archive-month
+    data-target-month={month}
+    data-schema-version={store.schemaVersion ? String(store.schemaVersion) : ""}
+    data-manifest-url={manifestUrl}
+    data-index-base-url={indexBaseUrl}
+    data-event-base-url={eventBaseUrl}
+    data-topic-base-url={topicBaseUrl}
+  >
+    <header class="border-border border-b pb-6">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h1
+          class="text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+        >
+          {month} 资讯归档
+        </h1>
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <a
+            href={getRelativeLocaleUrl(locale, "news/archive")}
+            class="text-muted-foreground hover:text-accent"
+          >
+            全部月份
+          </a>
+          <a
+            href={getRelativeLocaleUrl(locale, "archives")}
+            class="text-muted-foreground hover:text-accent"
+          >
+            手写文章归档 &rarr;
+          </a>
+        </div>
+      </div>
+
+      <NewsTimeBar />
+
+      {
+        store.archiveMonths.length > 1 && (
+          <nav
+            aria-label="切换归档月份"
+            class="mt-4 flex flex-wrap gap-1.5 text-xs"
+          >
+            {store.archiveMonths.map(m =>
+              m === month ? (
+                <span class="border-accent text-accent bg-card rounded-md border px-2.5 py-1 font-mono font-medium tabular-nums">
+                  {m}
+                </span>
+              ) : (
+                <a
+                  href={getRelativeLocaleUrl(locale, `news/archive/${m}`)}
+                  class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground rounded-md border px-2.5 py-1 font-mono tabular-nums"
+                >
+                  {m}
+                </a>
+              )
+            )}
+          </nav>
+        )
+      }
+    </header>
+
+    <p
+      id="archive-month-error"
+      hidden
+      role="alert"
+      class="border-border bg-card text-foreground mt-6 rounded-md border p-4 text-sm"
+    >
+      月归档索引加载失败，请刷新重试。
+    </p>
+
+    <div id="archive-month-body" class="mt-8 space-y-10">
+      {
+        store.schemaVersion === 1 ? (
+          monthIssues.map(issue => {
+            const coverageMeta = NEWS_COVERAGE_META[issue.coverage];
+            const issueEvents = issue.ordered_ids
+              .map(id => store.eventById.get(id))
+              .filter(Boolean);
+
+            return (
+              <section>
+                <div class="mb-4 flex flex-wrap items-center gap-2.5">
+                  <h2 class="text-foreground font-mono text-lg font-semibold tabular-nums">
+                    {issue.date}
+                  </h2>
+                  <span class="bg-muted text-muted-foreground rounded px-2 py-0.5 text-xs">
+                    {coverageMeta.label}
+                  </span>
+                  <span class="text-muted-foreground text-xs">
+                    {issueEvents.length} 条
+                  </span>
+                </div>
+
+                {issueEvents.length === 0 ? (
+                  <p class="border-border bg-card text-muted-foreground rounded-md border p-4 text-xs">
+                    本期无公开条目。{coverageMeta.hint}
+                  </p>
+                ) : (
+                  <ul class="grid grid-cols-1 gap-4">
+                    {issueEvents.map(
+                      evt => evt && <NewsCard event={evt} variant="h3" />
+                    )}
+                  </ul>
+                )}
+              </section>
+            );
+          })
+        ) : monthEvents.length === 0 ? (
+          <p class="border-border bg-card text-muted-foreground rounded-md border p-4 text-xs">
+            正在按当前时区加载 {month} 归档…
+          </p>
+        ) : (
+          <ul class="grid grid-cols-1 gap-4">
+            {monthEvents.map(evt => (
+              <NewsCard event={evt} variant="h3" />
+            ))}
+          </ul>
+        )
+      }
+    </div>
+  </main>
+
+  <Footer />
+</Layout>
+
+<script>
+  import {
+    attachNewsLifecycle,
+    fetchNewsManifest,
+    fetchNewsShards,
+    formatAllLocalTimes,
+    getReaderContext,
+    renderNewsCardElement,
+  } from "@/utils/newsClient";
+  import type { NewsSearchRecord } from "@/utils/news";
+  import {
+    getEffectiveEventTime,
+    getLocalDateInTimeZone,
+    getLocalMonthInTimeZone,
+    getUtcMonthsForLocalMonth,
+  } from "@/utils/newsTime";
+
+  function initArchiveMonth() {
+    const main = document.querySelector<HTMLElement>(
+      "[data-news-archive-month]"
+    );
+    if (!main || main.dataset.bound === "true") return;
+    main.dataset.bound = "true";
+
+    const targetMonth = main.dataset.targetMonth ?? "";
+    const schemaVersion = Number(main.dataset.schemaVersion || "0");
+    const manifestUrl = main.dataset.manifestUrl ?? "/news/index/manifest.json";
+    const indexBaseUrl = main.dataset.indexBaseUrl ?? "/news/index/";
+    const eventBaseUrl = main.dataset.eventBaseUrl ?? "/news/event/";
+    const topicBaseUrl = main.dataset.topicBaseUrl ?? "/news/topic/";
+
+    const bodyEl = document.getElementById("archive-month-body");
+    const errorEl = document.getElementById("archive-month-error");
+
+    async function recompute() {
+      const ctx = getReaderContext();
+      const tz = ctx.tz.timeZone;
+      formatAllLocalTimes(main!, tz, ctx.tz.fallbackNotice);
+
+      if (schemaVersion === 1 || !bodyEl || !targetMonth) return;
+
+      try {
+        const manifest = await fetchNewsManifest(manifestUrl);
+        if (errorEl) errorEl.hidden = true;
+
+        // Load all adjacent UTC shards covering targetMonth in visitor's timezone
+        const utcMonths = getUtcMonthsForLocalMonth(targetMonth, tz);
+        const { records } = await fetchNewsShards(
+          manifest,
+          indexBaseUrl,
+          utcMonths
+        );
+
+        const matched = records.filter(rec => {
+          const eff = getEffectiveEventTime(rec);
+          if (eff.ms > ctx.visitNowMs) return false;
+          return getLocalMonthInTimeZone(eff.ms, tz) === targetMonth;
+        });
+
+        bodyEl.textContent = "";
+
+        if (matched.length === 0) {
+          const emptyP = document.createElement("p");
+          emptyP.className =
+            "border-border bg-card text-muted-foreground rounded-md border p-4 text-xs";
+          emptyP.textContent = `${targetMonth} 在当前时区（${tz}）暂无公开条目。`;
+          bodyEl.appendChild(emptyP);
+          return;
+        }
+
+        // Group by local date (YYYY-MM-DD) descending
+        const byLocalDate = new Map<string, NewsSearchRecord[]>();
+        for (const rec of matched) {
+          const eff = getEffectiveEventTime(rec);
+          const localDate = getLocalDateInTimeZone(eff.ms, tz);
+          const arr = byLocalDate.get(localDate) ?? [];
+          arr.push(rec);
+          byLocalDate.set(localDate, arr);
+        }
+
+        const datesDesc = Array.from(byLocalDate.keys()).sort((a, b) =>
+          b.localeCompare(a)
+        );
+
+        for (const localDate of datesDesc) {
+          const dayRecs = byLocalDate.get(localDate) ?? [];
+          dayRecs.sort((a, b) => {
+            if (a.order !== b.order) return a.order - b.order;
+            return a.id.localeCompare(b.id);
+          });
+
+          const section = document.createElement("section");
+          const headingRow = document.createElement("div");
+          headingRow.className = "mb-4 flex flex-wrap items-center gap-2.5";
+
+          const h2 = document.createElement("h2");
+          h2.className =
+            "text-foreground font-mono text-lg font-semibold tabular-nums";
+          h2.textContent = localDate;
+          headingRow.appendChild(h2);
+
+          const countSpan = document.createElement("span");
+          countSpan.className = "text-muted-foreground text-xs";
+          countSpan.textContent = `${dayRecs.length} 条`;
+          headingRow.appendChild(countSpan);
+
+          section.appendChild(headingRow);
+
+          const ul = document.createElement("ul");
+          ul.className = "grid grid-cols-1 gap-4";
+          for (const rec of dayRecs) {
+            ul.appendChild(
+              renderNewsCardElement(rec, {
+                timeZone: tz,
+                eventBaseUrl,
+                topicBaseUrl,
+                headingTag: "h3",
+              })
+            );
+          }
+          section.appendChild(ul);
+          bodyEl.appendChild(section);
+        }
+      } catch {
+        if (errorEl) errorEl.hidden = false;
+      }
+    }
+
+    void recompute();
+    attachNewsLifecycle({ onRecompute: recompute });
+  }
+
+  initArchiveMonth();
+  document.addEventListener("astro:after-swap", initArchiveMonth);
+</script>

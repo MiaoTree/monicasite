@@ -47,6 +47,14 @@ const publishDate = (post: CollectionEntry<"posts">) =>
   <Breadcrumb />
 
   <Main pageTitle={t.pages.archivesTitle} pageDesc={t.pages.archivesDesc}>
+    <div class="mb-6 text-sm">
+      <a
+        href={getRelativeLocaleUrl(locale, "news/archive")}
+        class="text-muted-foreground hover:text-accent"
+      >
+        查看资讯按月归档 &rarr;
+      </a>
+    </div>
     {
       Object.entries(
         getPostsByGroupCondition(filteredPosts, post =>

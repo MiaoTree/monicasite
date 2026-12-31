@@ -1,0 +1,523 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import Footer from "@/components/Footer.astro";
+import NewsTimeBar from "@/components/NewsTimeBar.astro";
+import config from "@/config";
+import { getAssetPath } from "@/utils/withBase";
+import { getNewsStore, NEWS_TOPIC_META } from "@/utils/news";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const store = getNewsStore();
+const manifestUrl = getAssetPath("news/index/manifest.json");
+const indexBaseUrl = getAssetPath("news/index/");
+const eventBaseUrl = getRelativeLocaleUrl(locale, "news/event/");
+const topicBaseUrl = getRelativeLocaleUrl(locale, "news/topic/");
+const siteSearchUrl = getRelativeLocaleUrl(locale, "search");
+---
+
+<Layout
+  title={`资讯搜索 | ${config.site.title}`}
+  description="按关键词、栏目、标签、当地日期范围与排序方式检索公开资讯。"
+>
+  <Header />
+
+  <Breadcrumb />
+
+  <main
+    id="main-content"
+    class="app-layout py-6"
+    data-pagefind-ignore
+    data-manifest-url={manifestUrl}
+    data-index-base-url={indexBaseUrl}
+    data-event-base-url={eventBaseUrl}
+    data-topic-base-url={topicBaseUrl}
+    data-site-search-url={siteSearchUrl}
+  >
+    <header class="border-border border-b pb-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h1
+          class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl"
+        >
+          资讯搜索
+        </h1>
+        <a
+          id="switch-to-site-search"
+          href={siteSearchUrl}
+          class="text-muted-foreground hover:text-accent text-sm"
+        >
+          搜索文章与工具（Pagefind）&rarr;
+        </a>
+      </div>
+      <p class="text-muted-foreground mt-2 text-sm">
+        按当前时区的本地日期范围自动加载相邻 UTC 索引分片，按事件 ID 去重后筛选，支持中文子串、英文大小写归一与版本号匹配。
+      </p>
+      <NewsTimeBar />
+    </header>
+
+    <form
+      id="news-search-form"
+      class="border-border bg-card mt-6 grid grid-cols-1 gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-6"
+    >
+      <div class="sm:col-span-2 lg:col-span-2">
+        <label for="ns-q" class="text-muted-foreground block text-xs">
+          关键词
+        </label>
+        <input
+          id="ns-q"
+          name="q"
+          type="search"
+          placeholder="标题、摘要、来源或标签，如 KMP / 1.2.3"
+          class="border-border bg-background text-foreground mt-1 w-full rounded-md border px-3 py-1.5 text-sm"
+        />
+      </div>
+
+      <div>
+        <label for="ns-section" class="text-muted-foreground block text-xs">
+          栏目
+        </label>
+        <select
+          id="ns-section"
+          name="section"
+          class="border-border bg-background text-foreground mt-1 w-full rounded-md border px-2.5 py-1.5 text-sm"
+        >
+          <option value="">全部栏目</option>
+          {
+            store.activeTopics.map(sec => (
+              <option value={sec}>{NEWS_TOPIC_META[sec].label}</option>
+            ))
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="ns-tag" class="text-muted-foreground block text-xs">
+          标签
+        </label>
+        <input
+          id="ns-tag"
+          name="tag"
+          type="text"
+          placeholder="如 构建"
+          class="border-border bg-background text-foreground mt-1 w-full rounded-md border px-3 py-1.5 text-sm"
+        />
+      </div>
+
+      <div>
+        <label for="ns-from" class="text-muted-foreground block text-xs">
+          起始日期（当地）
+        </label>
+        <input
+          id="ns-from"
+          name="from"
+          type="date"
+          class="border-border bg-background text-foreground mt-1 w-full rounded-md border px-2.5 py-1.5 font-mono text-sm"
+        />
+      </div>
+
+      <div>
+        <label for="ns-to" class="text-muted-foreground block text-xs">
+          截止日期（当地）
+        </label>
+        <input
+          id="ns-to"
+          name="to"
+          type="date"
+          class="border-border bg-background text-foreground mt-1 w-full rounded-md border px-2.5 py-1.5 font-mono text-sm"
+        />
+      </div>
+
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-6"
+      >
+        <div class="flex items-center gap-2 text-xs">
+          <label for="ns-sort" class="text-muted-foreground">排序：</label>
+          <select
+            id="ns-sort"
+            name="sort"
+            class="border-border bg-background text-foreground rounded-md border px-2.5 py-1 text-xs"
+          >
+            <option value="importance">按重要度</option>
+            <option value="time">按最新时间</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="ns-clear"
+            class="border-border bg-background text-muted-foreground hover:text-foreground rounded-md border px-3 py-1.5 text-xs font-medium"
+          >
+            清空筛选
+          </button>
+          <button
+            type="submit"
+            class="bg-accent text-accent-foreground rounded-md px-3.5 py-1.5 text-xs font-medium"
+          >
+            搜索
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <section aria-live="polite" class="mt-6">
+      <div
+        id="ns-status"
+        class="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs"
+      >
+      </div>
+
+      <div
+        id="ns-error"
+        hidden
+        class="border-border bg-card mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 text-sm"
+      >
+        <span id="ns-error-text" class="text-foreground">索引加载失败。</span>
+        <button
+          type="button"
+          id="ns-retry"
+          class="border-border bg-background text-foreground hover:border-accent rounded-md border px-3 py-1 text-xs font-medium"
+        >
+          重试加载
+        </button>
+      </div>
+
+      <ul id="ns-results" class="mt-4 grid grid-cols-1 gap-4"></ul>
+
+      <div id="ns-load-more-wrap" hidden class="mt-6 text-center">
+        <button
+          type="button"
+          id="ns-load-more"
+          class="border-border bg-card text-foreground hover:border-accent hover:text-accent rounded-md border px-4 py-2 text-sm font-medium"
+        >
+          加载更早分片
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</Layout>
+
+<script>
+  import {
+    filterAndSortNewsRecords,
+    selectMonthsForTimeZone,
+    type NewsSearchQuery,
+  } from "@/utils/newsSearchLogic";
+  import {
+    attachNewsLifecycle,
+    fetchNewsManifest,
+    fetchNewsShards,
+    formatAllLocalTimes,
+    getReaderContext,
+    isValidTopicKey,
+    renderNewsCardElement,
+  } from "@/utils/newsClient";
+  import type { NewsSearchManifest, NewsSearchRecord } from "@/utils/news";
+  import type { NewsTopicKey } from "@/utils/newsSchema";
+
+  function initNewsSearch() {
+    const root = document.getElementById("main-content");
+    const form = document.getElementById(
+      "news-search-form"
+    ) as HTMLFormElement | null;
+    if (!root || !form || form.dataset.bound === "true") return;
+    form.dataset.bound = "true";
+
+    const manifestUrl = root.dataset.manifestUrl ?? "/news/index/manifest.json";
+    const indexBaseUrl = root.dataset.indexBaseUrl ?? "/news/index/";
+    const eventBaseUrl = root.dataset.eventBaseUrl ?? "/news/event/";
+    const topicBaseUrl = root.dataset.topicBaseUrl ?? "/news/topic/";
+    const siteSearchUrl = root.dataset.siteSearchUrl ?? "/search/";
+
+    const qInput = document.getElementById("ns-q") as HTMLInputElement;
+    const sectionInput = document.getElementById(
+      "ns-section"
+    ) as HTMLSelectElement;
+    const tagInput = document.getElementById("ns-tag") as HTMLInputElement;
+    const fromInput = document.getElementById("ns-from") as HTMLInputElement;
+    const toInput = document.getElementById("ns-to") as HTMLInputElement;
+    const sortInput = document.getElementById("ns-sort") as HTMLSelectElement;
+    const clearBtn = document.getElementById("ns-clear") as HTMLButtonElement;
+    const retryBtn = document.getElementById("ns-retry") as HTMLButtonElement;
+    const loadMoreBtn = document.getElementById(
+      "ns-load-more"
+    ) as HTMLButtonElement;
+    const loadMoreWrap = document.getElementById("ns-load-more-wrap")!;
+    const statusEl = document.getElementById("ns-status")!;
+    const errorBox = document.getElementById("ns-error")!;
+    const errorText = document.getElementById("ns-error-text")!;
+    const resultsEl = document.getElementById("ns-results")!;
+    const siteSearchLink = document.getElementById(
+      "switch-to-site-search"
+    ) as HTMLAnchorElement | null;
+
+    let manifest: NewsSearchManifest | null = null;
+    const loadedMonths = new Map<string, NewsSearchRecord[]>();
+    let lastFailedMonths: string[] = [];
+
+    function readQueryFromUrl(): NewsSearchQuery {
+      const params = new URLSearchParams(window.location.search);
+      const sec = params.get("section") ?? "";
+      const validSec: NewsTopicKey | "" = isValidTopicKey(sec) ? sec : "";
+      const sort = params.get("sort") === "time" ? "time" : "importance";
+      return {
+        q: params.get("q") ?? "",
+        section: validSec,
+        tag: params.get("tag") ?? "",
+        from: params.get("from") ?? "",
+        to: params.get("to") ?? "",
+        sort,
+      };
+    }
+
+    function syncFormFromQuery(query: NewsSearchQuery) {
+      qInput.value = query.q ?? "";
+      sectionInput.value = query.section ?? "";
+      tagInput.value = query.tag ?? "";
+      fromInput.value = query.from ?? "";
+      toInput.value = query.to ?? "";
+      sortInput.value = query.sort ?? "importance";
+      updateSiteSearchHref(query.q ?? "");
+    }
+
+    function readQueryFromForm(): NewsSearchQuery {
+      const sec = sectionInput.value;
+      const validSec: NewsTopicKey | "" = isValidTopicKey(sec) ? sec : "";
+      return {
+        q: qInput.value.trim(),
+        section: validSec,
+        tag: tagInput.value.trim(),
+        from: fromInput.value.trim(),
+        to: toInput.value.trim(),
+        sort: sortInput.value === "time" ? "time" : "importance",
+      };
+    }
+
+    function updateSiteSearchHref(q: string) {
+      if (!siteSearchLink) return;
+      siteSearchLink.href = q
+        ? `${siteSearchUrl}?q=${encodeURIComponent(q)}`
+        : siteSearchUrl;
+    }
+
+    function pushUrlFromQuery(query: NewsSearchQuery, replace = false) {
+      // Preserve ?tz= and ?now= if present in URL
+      const current = new URLSearchParams(window.location.search);
+      const params = new URLSearchParams();
+      if (current.has("tz")) params.set("tz", current.get("tz")!);
+      if (current.has("now")) params.set("now", current.get("now")!);
+      if (query.q) params.set("q", query.q);
+      if (query.section) params.set("section", query.section);
+      if (query.tag) params.set("tag", query.tag);
+      if (query.from) params.set("from", query.from);
+      if (query.to) params.set("to", query.to);
+      if (query.sort && query.sort !== "importance") {
+        params.set("sort", query.sort);
+      }
+      const nextUrl = params.toString()
+        ? `${window.location.pathname}?${params.toString()}`
+        : window.location.pathname;
+      if (replace) {
+        history.replaceState(history.state, "", nextUrl);
+      } else {
+        history.pushState(history.state, "", nextUrl);
+      }
+      updateSiteSearchHref(query.q ?? "");
+    }
+
+    async function ensureManifest(): Promise<NewsSearchManifest> {
+      if (manifest) return manifest;
+      manifest = await fetchNewsManifest(manifestUrl);
+      return manifest;
+    }
+
+    async function fetchMonths(monthKeys: string[]): Promise<void> {
+      const m = await ensureManifest();
+      const targets = monthKeys.filter(key => !loadedMonths.has(key));
+      if (targets.length === 0) return;
+
+      lastFailedMonths = [];
+      errorBox.hidden = true;
+
+      for (const key of targets) {
+        try {
+          const { records } = await fetchNewsShards(m, indexBaseUrl, [key]);
+          loadedMonths.set(key, records);
+        } catch (err) {
+          lastFailedMonths.push(key);
+          throw err;
+        }
+      }
+    }
+
+    function getUnloadedEarlierMonths(): string[] {
+      if (!manifest) return [];
+      return manifest.months
+        .filter(item => item.count > 0 && !loadedMonths.has(item.month))
+        .map(item => item.month);
+    }
+
+    function renderResults(query: NewsSearchQuery) {
+      const ctx = getReaderContext();
+      const tz = ctx.tz.timeZone;
+      formatAllLocalTimes(root!, tz, ctx.tz.fallbackNotice);
+
+      const allLoadedRecords: NewsSearchRecord[] = [];
+      for (const recs of loadedMonths.values()) {
+        allLoadedRecords.push(...recs);
+      }
+
+      const matched = filterAndSortNewsRecords(allLoadedRecords, {
+        ...query,
+        timeZone: tz,
+        visitNowMs: ctx.visitNowMs,
+      });
+      const loadedKeys = Array.from(loadedMonths.keys()).sort((a, b) =>
+        b.localeCompare(a)
+      );
+      const unloaded = getUnloadedEarlierMonths();
+
+      statusEl.textContent = "";
+      const summarySpan = document.createElement("span");
+      if (!manifest || manifest.enabled === false) {
+        summarySpan.textContent = "资讯模块当前未启用，无公开资讯索引。";
+      } else if (manifest.months.length === 0) {
+        summarySpan.textContent = "当前暂无可检索的公开资讯索引。";
+      } else {
+        const rangeText =
+          loadedKeys.length > 0 ? loadedKeys.join("、") : "未加载";
+        summarySpan.textContent = `已加载 UTC 分片：${rangeText} · 时区：${tz} · 命中 ${matched.length} 条`;
+      }
+      statusEl.appendChild(summarySpan);
+
+      resultsEl.textContent = "";
+
+      if (matched.length === 0) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className =
+          "border-border bg-card text-muted-foreground list-none rounded-lg border p-5 text-sm";
+        if (unloaded.length > 0) {
+          emptyLi.textContent =
+            "在已加载分片中暂未找到匹配条目，可点击下方按钮继续加载更早分片。";
+        } else {
+          emptyLi.textContent = "在全部已检索分片中未找到匹配资讯。";
+        }
+        resultsEl.appendChild(emptyLi);
+      } else {
+        for (const rec of matched) {
+          resultsEl.appendChild(
+            renderNewsCardElement(rec, {
+              timeZone: tz,
+              eventBaseUrl,
+              topicBaseUrl,
+              headingTag: "h2",
+            })
+          );
+        }
+      }
+
+      if (unloaded.length > 0) {
+        loadMoreWrap.hidden = false;
+        loadMoreBtn.textContent = `加载更早分片（下一分片：${unloaded[0]}）`;
+      } else {
+        loadMoreWrap.hidden = true;
+      }
+    }
+
+    async function runSearch(query: NewsSearchQuery) {
+      try {
+        const ctx = getReaderContext();
+        const m = await ensureManifest();
+        const targetMonths = selectMonthsForTimeZone(
+          m.months,
+          ctx.tz.timeZone,
+          query.from,
+          query.to
+        );
+        await fetchMonths(targetMonths);
+        renderResults(query);
+      } catch (err) {
+        errorBox.hidden = false;
+        errorText.textContent =
+          err instanceof Error ? err.message : "索引加载失败，请重试。";
+      }
+    }
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const query = readQueryFromForm();
+      pushUrlFromQuery(query);
+      void runSearch(query);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      const empty: NewsSearchQuery = {
+        q: "",
+        section: "",
+        tag: "",
+        from: "",
+        to: "",
+        sort: "importance",
+      };
+      syncFormFromQuery(empty);
+      pushUrlFromQuery(empty);
+      void runSearch(empty);
+    });
+
+    loadMoreBtn.addEventListener("click", async () => {
+      const unloaded = getUnloadedEarlierMonths();
+      if (unloaded.length === 0) return;
+      try {
+        await fetchMonths([unloaded[0]]);
+        renderResults(readQueryFromForm());
+      } catch (err) {
+        errorBox.hidden = false;
+        errorText.textContent =
+          err instanceof Error ? err.message : "加载更早分片失败，请重试。";
+      }
+    });
+
+    retryBtn.addEventListener("click", async () => {
+      const query = readQueryFromForm();
+      if (lastFailedMonths.length > 0) {
+        try {
+          await fetchMonths(lastFailedMonths);
+          renderResults(query);
+        } catch (err) {
+          errorBox.hidden = false;
+          errorText.textContent =
+            err instanceof Error ? err.message : "重试加载失败。";
+        }
+      } else {
+        await runSearch(query);
+      }
+    });
+
+    const handlePopState = () => {
+      const q = readQueryFromUrl();
+      syncFormFromQuery(q);
+      void runSearch(q);
+    };
+    window.addEventListener("popstate", handlePopState);
+    const cleanupPopState = () => {
+      window.removeEventListener("popstate", handlePopState);
+      document.removeEventListener("astro:before-swap", cleanupPopState);
+    };
+    document.addEventListener("astro:before-swap", cleanupPopState);
+
+    const initial = readQueryFromUrl();
+    syncFormFromQuery(initial);
+    void runSearch(initial);
+
+    attachNewsLifecycle({
+      onRecompute: () => runSearch(readQueryFromForm()),
+    });
+  }
+
+  initNewsSearch();
+  document.addEventListener("astro:after-swap", initNewsSearch);
+</script>

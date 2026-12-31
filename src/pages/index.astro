@@ -8,9 +8,12 @@ import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
 import PostCard from "@/components/PostCard.astro";
 import ToolCard from "@/components/ToolCard.astro";
+import NewsCard from "@/components/NewsCard.astro";
 import LinkButton from "@/components/LinkButton.astro";
 import { getSortedPosts } from "@/utils/getSortedPosts";
 import { getSortedTools } from "@/utils/getSortedTools";
+import { getNewsStore } from "@/utils/news";
+import { getAssetPath } from "@/utils/withBase";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
 
@@ -31,6 +34,12 @@ const allTools = await getCollection("tools");
 const featuredTools = getSortedTools(allTools).filter(
   ({ data }) => data.featured
 );
+
+const newsStore = getNewsStore();
+const manifestUrl = getAssetPath("news/index/manifest.json");
+const indexBaseUrl = getAssetPath("news/index/");
+const eventBaseUrl = getRelativeLocaleUrl(locale, "news/event/");
+const topicBaseUrl = getRelativeLocaleUrl(locale, "news/topic/");
 
 const homePath = getRelativeLocaleUrl(locale, "");
 ---
@@ -71,6 +80,89 @@ const homePath = getRelativeLocaleUrl(locale, "");
       >
         <HomeIntro />
       </div>
+    </section>
+
+    <section
+      id="featured-news"
+      class="border-border border-b py-10"
+      data-pagefind-ignore
+      data-home-news
+      data-news-enabled={String(newsStore.enabled)}
+      data-schema-version={newsStore.schemaVersion
+        ? String(newsStore.schemaVersion)
+        : ""}
+      data-manifest-url={manifestUrl}
+      data-index-base-url={indexBaseUrl}
+      data-event-base-url={eventBaseUrl}
+      data-topic-base-url={topicBaseUrl}
+    >
+      <div class="mb-5 flex items-baseline justify-between gap-4">
+        <div class="flex flex-wrap items-baseline gap-2.5">
+          <h2
+            class="text-foreground text-lg font-semibold tracking-tight sm:text-xl"
+          >
+            {t.home.featuredNews}
+          </h2>
+          {
+            newsStore.currentIssueDate && (
+              <span class="text-muted-foreground font-mono text-xs tabular-nums">
+                {newsStore.currentIssueDate}
+              </span>
+            )
+          }
+          <span
+            id="home-news-window-badge"
+            class="text-muted-foreground font-mono text-xs tabular-nums"
+          >
+          </span>
+        </div>
+        <LinkButton
+          href={getRelativeLocaleUrl(locale, "news")}
+          class="text-muted-foreground hover:text-accent inline-flex items-center gap-1 text-sm"
+        >
+          <span>{t.home.allNews}</span>
+          <IconArrowRight class="size-4" />
+        </LinkButton>
+      </div>
+
+      <p
+        id="home-news-tz-fallback"
+        data-news-tz-fallback
+        hidden
+        class="border-border bg-card text-foreground mb-4 rounded-md border px-3 py-2 text-xs"
+      >
+      </p>
+
+      <ul
+        id="home-featured-list"
+        hidden={newsStore.featuredEvents.length === 0}
+        class="grid grid-cols-1 gap-4"
+      >
+        {
+          newsStore.featuredEvents.map(evt => (
+            <NewsCard event={evt} variant="h3" compact />
+          ))
+        }
+      </ul>
+
+      <p
+        id="home-news-empty"
+        hidden={newsStore.featuredEvents.length > 0}
+        class="border-border bg-card text-muted-foreground rounded-lg border p-4 text-sm"
+      >
+        {
+          !newsStore.enabled
+            ? "资讯模块当前未启用（独立站点模式）。"
+            : "当前时段暂无公开资讯，可进入资讯页切换最近 24 小时或查看归档。"
+        }
+      </p>
+
+      <p
+        id="home-news-more"
+        hidden
+        class="text-muted-foreground mt-4 text-xs"
+      >
+      </p>
     </section>
 
     {
@@ -127,6 +219,22 @@ const homePath = getRelativeLocaleUrl(locale, "");
 </Layout>
 
 <script>
+  import {
+    attachNewsLifecycle,
+    fetchNewsManifest,
+    fetchNewsShards,
+    formatAllLocalTimes,
+    getReaderContext,
+    renderNewsCardElement,
+  } from "@/utils/newsClient";
+  import {
+    filterEventsForRolling,
+    filterEventsForWindow,
+    formatDateTimeInTimeZone,
+    getUtcMonthsForUtcRange,
+    resolveCurrentWindow,
+  } from "@/utils/newsTime";
+
   document.addEventListener("astro:page-load", () => {
     const indexLayout = (document.querySelector("#main-content") as HTMLElement)
       ?.dataset;
@@ -135,4 +243,140 @@ const homePath = getRelativeLocaleUrl(locale, "");
       sessionStorage.setItem("backUrl", indexLayout.homePath ?? baseRoot);
     }
   });
+
+  function initHomeFeaturedNews() {
+    const section = document.querySelector<HTMLElement>("[data-home-news]");
+    if (!section || section.dataset.bound === "true") return;
+    section.dataset.bound = "true";
+
+    const enabled = section.dataset.newsEnabled === "true";
+    const schemaVersion = Number(section.dataset.schemaVersion || "0");
+    const manifestUrl =
+      section.dataset.manifestUrl ?? "/news/index/manifest.json";
+    const indexBaseUrl = section.dataset.indexBaseUrl ?? "/news/index/";
+    const eventBaseUrl = section.dataset.eventBaseUrl ?? "/news/event/";
+    const topicBaseUrl = section.dataset.topicBaseUrl ?? "/news/topic/";
+
+    const badgeEl = document.getElementById("home-news-window-badge");
+    const listEl = document.getElementById("home-featured-list");
+    const emptyEl = document.getElementById("home-news-empty");
+    const moreEl = document.getElementById("home-news-more");
+
+    let nextBoundaryMs: number | null = null;
+
+    async function recompute() {
+      const ctx = getReaderContext();
+      const tz = ctx.tz.timeZone;
+
+      formatAllLocalTimes(section!, tz, ctx.tz.fallbackNotice);
+
+      if (!enabled) {
+        if (badgeEl) badgeEl.textContent = "";
+        return;
+      }
+
+      if (schemaVersion === 1) {
+        if (badgeEl) badgeEl.textContent = tz;
+        nextBoundaryMs = null;
+        return;
+      }
+
+      try {
+        const manifest = await fetchNewsManifest(manifestUrl);
+
+        let startUtcMs: number;
+        let endUtcMs: number;
+        let badgeText: string;
+        const resolvedWin =
+          ctx.viewMode === "rolling"
+            ? null
+            : resolveCurrentWindow(ctx.visitNowMs, tz, ctx.windows);
+
+        if (ctx.viewMode === "rolling") {
+          startUtcMs = ctx.visitNowMs - ctx.rollingHours * 3600_000;
+          endUtcMs = ctx.visitNowMs;
+          nextBoundaryMs = null;
+          badgeText = `最近 ${ctx.rollingHours} 小时 · ${tz}`;
+        } else {
+          startUtcMs = resolvedWin!.startUtcMs;
+          endUtcMs = resolvedWin!.endUtcMs;
+          nextBoundaryMs = ctx.isFixedClock ? null : resolvedWin!.endUtcMs;
+          badgeText = `${resolvedWin!.localDate} ${resolvedWin!.window.label} · ${tz}`;
+        }
+
+        if (badgeEl) badgeEl.textContent = badgeText;
+
+        const utcMonths = getUtcMonthsForUtcRange(startUtcMs, endUtcMs);
+        const { records } = await fetchNewsShards(
+          manifest,
+          indexBaseUrl,
+          utcMonths
+        );
+
+        const currentItems =
+          ctx.viewMode === "rolling"
+            ? filterEventsForRolling(records, ctx.visitNowMs, ctx.rollingHours)
+            : filterEventsForWindow(records, resolvedWin!, ctx.visitNowMs);
+
+        currentItems.sort((a, b) => {
+          if (a.order !== b.order) return a.order - b.order;
+          return a.id.localeCompare(b.id);
+        });
+
+        const featured = currentItems.slice(0, 3);
+        const remainingCount = Math.max(0, currentItems.length - 3);
+
+        if (listEl) {
+          listEl.textContent = "";
+          for (const rec of featured) {
+            listEl.appendChild(
+              renderNewsCardElement(rec, {
+                timeZone: tz,
+                eventBaseUrl,
+                topicBaseUrl,
+                compact: true,
+                headingTag: "h3",
+              })
+            );
+          }
+          listEl.hidden = featured.length === 0;
+        }
+
+        if (emptyEl) {
+          emptyEl.hidden = featured.length > 0;
+          if (featured.length === 0) {
+            const lastUpd = manifest.updated_at
+              ? `（最后更新：${formatDateTimeInTimeZone(manifest.updated_at, tz)}）`
+              : "";
+            emptyEl.textContent = `当前时段暂无资讯${lastUpd}，空窗不借用上一期内容，可前往资讯页切换最近 24 小时或查看归档。`;
+          }
+        }
+
+        if (moreEl) {
+          if (remainingCount > 0) {
+            moreEl.textContent = `当期共有 ${currentItems.length} 条资讯，另有 ${remainingCount} 条可在资讯页查看。`;
+            moreEl.hidden = false;
+          } else {
+            moreEl.hidden = true;
+          }
+        }
+      } catch {
+        if (listEl) listEl.hidden = true;
+        if (moreEl) moreEl.hidden = true;
+        if (emptyEl) {
+          emptyEl.hidden = false;
+          emptyEl.textContent = "资讯数据加载失败，请前往资讯页重试。";
+        }
+      }
+    }
+
+    void recompute();
+    attachNewsLifecycle({
+      onRecompute: recompute,
+      getNextBoundaryMs: () => nextBoundaryMs,
+    });
+  }
+
+  initHomeFeaturedNews();
+  document.addEventListener("astro:after-swap", initHomeFeaturedNews);
 </script>

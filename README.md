@@ -45,6 +45,7 @@ npm run preview
 
 ## 相关文档
 
+- [HorizonTomorrow 资讯接入说明](docs/news-contract.md)
 - [环境与版本注意事项](docs/environment.md)
 - [设计系统规范](DESIGN.md)
 - [项目进度与验证](ROADMAP.md)

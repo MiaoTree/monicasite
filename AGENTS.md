@@ -30,6 +30,7 @@ monicasite/
 ## 文档入口
 
 - 设计系统规范：`DESIGN.md`
+- HorizonTomorrow 资讯接入说明：`docs/news-contract.md`
 - 环境与版本注意事项：`docs/environment.md`
 - 项目说明与使用手册：`README.md`
 - 当前进度与验证快照：`ROADMAP.md`

@@ -3,7 +3,8 @@ import type { UIStrings } from "../types";
 export default {
   nav: {
     home: "首页",
-    posts: "资讯",
+    news: "资讯",
+    posts: "文章",
     tools: "工具",
     tags: "标签",
     about: "关于",
@@ -38,10 +39,12 @@ export default {
   home: {
     socialLinks: "链接",
     featured: "精选",
+    featuredNews: "今日精选",
+    allNews: "进入资讯栏目",
     featuredTools: "精选工具",
     allTools: "查看全部工具",
-    recentPosts: "最新资讯",
-    allPosts: "查看全部资讯",
+    recentPosts: "最新文章",
+    allPosts: "查看全部文章",
   },
   tools: {
     title: "工具",
@@ -63,14 +66,14 @@ export default {
     tagsTitle: "标签",
     tagsDesc: "按主题浏览全部文章。",
 
-    postsTitle: "资讯",
+    postsTitle: "文章",
     postsDesc: "技术思考、工程笔记与独立开发记录。",
 
     archivesTitle: "归档",
-    archivesDesc: "按时间顺序归档的全部文章。",
+    archivesDesc: "按时间顺序归档的全部手写文章。",
 
     searchTitle: "搜索",
-    searchDesc: "全文检索站内资讯与工具...",
+    searchDesc: "全文检索站内文章与工具...",
   },
   a11y: {
     skipToContent: "跳至正文内容",

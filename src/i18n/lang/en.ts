@@ -3,6 +3,7 @@ import type { UIStrings } from "../types";
 export default {
   nav: {
     home: "Home",
+    news: "News",
     posts: "Posts",
     tools: "Tools",
     tags: "Tags",
@@ -38,6 +39,8 @@ export default {
   home: {
     socialLinks: "Links",
     featured: "Featured",
+    featuredNews: "Today's Picks",
+    allNews: "All News",
     featuredTools: "Featured Tools",
     allTools: "All Tools",
     recentPosts: "Recent Posts",
