@@ -1,0 +1,16 @@
+# Cloudflare Pages + D1 configuration template for monicasite.
+# Copy this file to `wrangler.toml` (do NOT commit real database_id or secrets):
+#   cp wrangler.toml.example wrangler.toml
+#
+# Local development with Wrangler (serves static `dist/` + `functions/api/news/*` with local D1):
+#   npm run build
+#   npx wrangler pages dev dist
+
+name = "monicasite"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "NEWS_DB"
+database_name = "monicasite-news"
+database_id = "<YOUR_D1_DATABASE_ID>"

@@ -4,33 +4,27 @@ import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Breadcrumb from "@/components/Breadcrumb.astro";
 import Footer from "@/components/Footer.astro";
-import NewsCard from "@/components/NewsCard.astro";
-import NewsTimeBar from "@/components/NewsTimeBar.astro";
 import config from "@/config";
-import { getNewsStore, NEWS_TOPIC_META } from "@/utils/news";
-import type { NewsTopicKey } from "@/utils/newsSchema";
+import {
+  NEWS_PROFILE_META,
+  VALID_NEWS_PROFILES,
+  type NewsProfile,
+} from "@/utils/newsClient";
 
 export function getStaticPaths() {
-  const store = getNewsStore();
-  return store.activeTopics.map(section => ({
+  return VALID_NEWS_PROFILES.map(section => ({
     params: { section },
     props: { section },
   }));
 }
 
 type Props = {
-  section: NewsTopicKey;
+  section: NewsProfile;
 };
 
 const { section } = Astro.props;
 const locale = Astro.currentLocale ?? config.site.lang;
-const meta = NEWS_TOPIC_META[section];
-const store = getNewsStore();
-
-const sectionEvents = store.events.filter(evt => evt.section === section);
-const availableTags = Array.from(
-  new Set(sectionEvents.flatMap(evt => evt.tags))
-).sort((a, b) => a.localeCompare(b, "zh-CN"));
+const meta = NEWS_PROFILE_META[section];
 ---
 
 <Layout
@@ -46,132 +40,148 @@ const availableTags = Array.from(
     class="app-layout py-6"
     data-pagefind-ignore
     data-news-topic
+    data-profile={section}
   >
     <header class="border-border border-b pb-6">
-      <h1
-        class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl"
-      >
-        {meta.label}
-      </h1>
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h1
+          class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl"
+        >
+          {meta.label}
+        </h1>
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <a
+            href={getRelativeLocaleUrl(locale, "news/archive")}
+            class="text-muted-foreground hover:text-accent"
+          >
+            按月归档
+          </a>
+          <a
+            href={getRelativeLocaleUrl(locale, "news/search")}
+            class="text-muted-foreground hover:text-accent"
+          >
+            资讯搜索
+          </a>
+        </div>
+      </div>
+
       <p
         class="text-muted-foreground mt-2 max-w-[65ch] text-sm leading-relaxed"
       >
         {meta.description}
       </p>
 
-      <NewsTimeBar />
+      <p
+        id="topic-coverage-banner"
+        hidden
+        role="status"
+        class="border-border bg-card text-muted-foreground mt-3 rounded-md border px-3.5 py-2.5 text-xs leading-relaxed"
+      >
+        部分信源采集存在缺口，当前展示已成功采集的公开资讯。
+      </p>
 
       <nav
-        aria-label="资讯栏目"
+        aria-label="资讯分类"
         class="mt-4 flex flex-wrap items-center gap-2 text-xs"
       >
         <a
           href={getRelativeLocaleUrl(locale, "news")}
-          class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground rounded-md border px-2.5 py-1"
+          class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground rounded-md border px-2.5 py-1 transition-colors duration-200"
         >
           全部
         </a>
         {
-          store.activeTopics.map(sec =>
+          VALID_NEWS_PROFILES.map(sec =>
             sec === section ? (
               <span class="border-accent text-accent bg-card rounded-md border px-2.5 py-1 font-medium">
-                {NEWS_TOPIC_META[sec].label}
+                {NEWS_PROFILE_META[sec].label}
               </span>
             ) : (
               <a
                 href={getRelativeLocaleUrl(locale, `news/topic/${sec}`)}
-                class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground rounded-md border px-2.5 py-1"
+                class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground rounded-md border px-2.5 py-1 transition-colors duration-200"
               >
-                {NEWS_TOPIC_META[sec].label}
+                {NEWS_PROFILE_META[sec].label}
               </a>
             )
           )
         }
       </nav>
+
+      <div
+        id="topic-active-tag-bar"
+        hidden
+        class="mt-3 flex flex-wrap items-center gap-2 text-xs"
+      >
+        <span class="text-muted-foreground">当前标签筛选：</span>
+        <span
+          id="topic-active-tag-label"
+          class="border-accent text-accent bg-card rounded-md border px-2 py-0.5 font-medium"
+        >
+        </span>
+        <button
+          type="button"
+          id="topic-clear-tag"
+          class="text-muted-foreground hover:text-foreground underline"
+        >
+          清除
+        </button>
+      </div>
     </header>
 
-    {
-      sectionEvents.length === 0 ? (
-        <p class="text-muted-foreground mt-8 text-sm">
-          该栏目当前暂无公开资讯。
-        </p>
-      ) : (
-        <>
-          <section
-            aria-label="筛选与排序"
-            class="mt-6 flex flex-wrap items-center justify-between gap-3"
-          >
-            <div
-              id="topic-tag-filters"
-              class="flex flex-wrap gap-1.5"
-              role="group"
-              aria-label="按标签筛选"
-            >
-              <button
-                type="button"
-                data-topic-filter-tag="all"
-                data-active="true"
-                aria-pressed="true"
-                class="border-border bg-card text-muted-foreground hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 text-xs font-medium"
-              >
-                全部标签
-              </button>
-              {availableTags.map(tag => (
-                <button
-                  type="button"
-                  data-topic-filter-tag={tag}
-                  data-active="false"
-                  aria-pressed="false"
-                  class="border-border bg-card text-muted-foreground hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 text-xs font-medium"
-                >
-                  #{tag}
-                </button>
-              ))}
-            </div>
+    <ul
+      id="topic-loading"
+      class="mt-6 grid grid-cols-1 gap-4"
+      aria-busy="true"
+    >
+    </ul>
 
-            <div
-              id="topic-sort-controls"
-              class="border-border bg-card inline-flex items-center gap-0.5 rounded-md border p-0.5 text-xs"
-              role="group"
-              aria-label="排序方式"
-            >
-              <button
-                type="button"
-                data-topic-sort="importance"
-                data-active="true"
-                aria-pressed="true"
-                class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground rounded px-2.5 py-1 font-medium"
-              >
-                重要度
-              </button>
-              <button
-                type="button"
-                data-topic-sort="time"
-                data-active="false"
-                aria-pressed="false"
-                class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground rounded px-2.5 py-1 font-medium"
-              >
-                时间
-              </button>
-            </div>
-          </section>
+    <section
+      id="topic-error"
+      hidden
+      role="alert"
+      class="border-border bg-card mt-6 rounded-lg border p-6"
+    >
+      <p class="text-foreground text-sm font-medium">资讯加载失败</p>
+      <p
+        id="topic-error-msg"
+        class="text-muted-foreground mt-1.5 text-xs leading-relaxed"
+      >
+        无法读取该分类公开资讯，请稍后重试。
+      </p>
+      <button
+        type="button"
+        id="topic-retry"
+        class="border-border bg-background text-foreground hover:border-accent mt-3 rounded-md border px-3 py-1.5 text-xs font-medium"
+      >
+        重试加载
+      </button>
+    </section>
 
-          <ul id="topic-news-list" class="mt-6 grid grid-cols-1 gap-4">
-            {sectionEvents.map(evt => (
-              <NewsCard event={evt} variant="h2" />
-            ))}
-          </ul>
+    <section
+      id="topic-empty"
+      hidden
+      class="border-border bg-card mt-6 rounded-lg border p-6"
+    >
+      <p id="topic-empty-title" class="text-foreground text-sm font-medium">
+        最近 24 小时该分类暂无资讯
+      </p>
+      <p class="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+        可切换其他分类，或前往按月归档查看历史内容。
+      </p>
+    </section>
 
-          <p
-            id="topic-filter-empty"
-            hidden
-            class="text-muted-foreground mt-8 text-sm"
-          >
-            当前条件下暂无匹配资讯。
-          </p>
-        </>
-      )
-    }
+    <ul id="topic-news-list" hidden class="mt-6 grid grid-cols-1 gap-4"></ul>
+
+    <div id="topic-load-more-wrap" hidden class="mt-6 text-center">
+      <button
+        type="button"
+        id="topic-load-more"
+        class="border-border bg-card text-foreground hover:border-accent hover:text-accent rounded-md border px-4 py-2 text-sm font-medium transition-colors duration-200"
+      >
+        加载更多
+      </button>
+    </div>
   </main>
 
   <Footer />
@@ -179,103 +189,234 @@ const availableTags = Array.from(
 
 <script>
   import {
-    attachNewsLifecycle,
-    formatAllLocalTimes,
-    getReaderContext,
+    fetchNewsMeta,
+    fetchNewsWindow,
+    getNewsClientClock,
+    isValidNewsProfile,
+    renderNewsCardElement,
+    renderNewsSkeletons,
   } from "@/utils/newsClient";
+  import { getLast24hUtcRange } from "@/utils/newsTime";
 
-  function initTopicControls() {
+  function initNewsTopic() {
     const main = document.querySelector<HTMLElement>("[data-news-topic]");
     if (!main || main.dataset.bound === "true") return;
     main.dataset.bound = "true";
 
-    const tagBar = document.getElementById("topic-tag-filters");
-    const sortBar = document.getElementById("topic-sort-controls");
-    const list = document.getElementById("topic-news-list");
-    const emptyNotice = document.getElementById("topic-filter-empty");
+    const rawProfile = main.dataset.profile ?? "";
+    if (!isValidNewsProfile(rawProfile)) return;
+    const profile = rawProfile;
 
-    let activeTag = "all";
-    let activeSort: "importance" | "time" = "importance";
+    const coverageBanner = document.getElementById("topic-coverage-banner");
+    const activeTagBar = document.getElementById("topic-active-tag-bar");
+    const activeTagLabel = document.getElementById("topic-active-tag-label");
+    const clearTagBtn = document.getElementById("topic-clear-tag");
+    const loadingEl = document.getElementById("topic-loading");
+    const errorEl = document.getElementById("topic-error");
+    const errorMsgEl = document.getElementById("topic-error-msg");
+    const retryBtn = document.getElementById("topic-retry");
+    const emptyEl = document.getElementById("topic-empty");
+    const emptyTitleEl = document.getElementById("topic-empty-title");
+    const listEl = document.getElementById("topic-news-list");
+    const loadMoreWrap = document.getElementById("topic-load-more-wrap");
+    const loadMoreBtn = document.getElementById(
+      "topic-load-more"
+    ) as HTMLButtonElement | null;
 
-    const tagButtons = tagBar
-      ? Array.from(
-          tagBar.querySelectorAll<HTMLButtonElement>("[data-topic-filter-tag]")
-        )
-      : [];
-    const sortButtons = sortBar
-      ? Array.from(
-          sortBar.querySelectorAll<HTMLButtonElement>("[data-topic-sort]")
-        )
-      : [];
+    const params = new URLSearchParams(window.location.search);
+    let activeTag = (params.get("tag") ?? "").trim();
+    let nextCursor: string | null = null;
+    let activeRange = getLast24hUtcRange(getNewsClientClock().nowMs);
+    let controller: AbortController | null = null;
+    const metaController = new AbortController();
+    let loadingMore = false;
 
-    function applyControls() {
-      const ctx = getReaderContext();
-      formatAllLocalTimes(main!, ctx.tz.timeZone, ctx.tz.fallbackNotice);
-
-      if (!list) return;
-      const items = Array.from(
-        list.querySelectorAll<HTMLLIElement>("[data-news-card]")
-      );
-      let visibleCount = 0;
-
-      items.sort((a, b) => {
-        if (activeSort === "time") {
-          const diff =
-            Number(b.dataset.time ?? 0) - Number(a.dataset.time ?? 0);
-          if (diff !== 0) return diff;
-          return (a.dataset.id ?? "").localeCompare(b.dataset.id ?? "");
+    function syncTagUi() {
+      if (activeTagBar && activeTagLabel) {
+        if (activeTag) {
+          activeTagLabel.textContent = `#${activeTag}`;
+          activeTagBar.hidden = false;
+        } else {
+          activeTagBar.hidden = true;
         }
-        const orderDiff =
-          Number(a.dataset.order ?? 0) - Number(b.dataset.order ?? 0);
-        if (orderDiff !== 0) return orderDiff;
-        return (a.dataset.id ?? "").localeCompare(b.dataset.id ?? "");
-      });
-
-      for (const item of items) {
-        list.appendChild(item);
-        const timeEl = item.querySelector<HTMLTimeElement>("time[datetime]");
-        const effMs = timeEl?.dateTime ? Date.parse(timeEl.dateTime) : 0;
-        const isFuture = Number.isFinite(effMs) && effMs > ctx.visitNowMs;
-        const tags = (item.dataset.tags ?? "").split(",").filter(Boolean);
-        const visible =
-          !isFuture && (activeTag === "all" || tags.includes(activeTag));
-        item.hidden = !visible;
-        if (visible) visibleCount += 1;
       }
+      const current = new URLSearchParams(window.location.search);
+      const next = new URLSearchParams();
+      if (current.has("tz")) next.set("tz", current.get("tz")!);
+      if (current.has("now")) next.set("now", current.get("now")!);
+      if (activeTag) next.set("tag", activeTag);
+      const qs = next.toString();
+      const url = qs
+        ? `${window.location.pathname}?${qs}`
+        : window.location.pathname;
+      history.replaceState(history.state, "", url);
+    }
 
-      if (emptyNotice) {
-        emptyNotice.hidden = visibleCount > 0;
+    function handleTagClick(tag: string) {
+      activeTag = activeTag === tag ? "" : tag;
+      syncTagUi();
+      void loadFirstPage();
+    }
+
+    async function loadMeta() {
+      try {
+        const meta = await fetchNewsMeta({ signal: metaController.signal });
+        if (coverageBanner) {
+          coverageBanner.hidden = meta.coverage !== "partial";
+        }
+      } catch {
+        // Meta is supplementary; do not block topic feed
       }
     }
 
-    tagButtons.forEach(btn => {
-      btn.addEventListener("click", () => {
-        activeTag = btn.dataset.topicFilterTag ?? "all";
-        tagButtons.forEach(b => {
-          const active = b.dataset.topicFilterTag === activeTag;
-          b.dataset.active = String(active);
-          b.setAttribute("aria-pressed", String(active));
-        });
-        applyControls();
-      });
+    async function loadFirstPage() {
+      controller?.abort();
+      controller = new AbortController();
+      nextCursor = null;
+      loadingMore = false;
+
+      const clock = getNewsClientClock();
+      activeRange = getLast24hUtcRange(clock.nowMs);
+
+      if (loadingEl) {
+        loadingEl.textContent = "";
+        loadingEl.appendChild(renderNewsSkeletons(4));
+        loadingEl.hidden = false;
+      }
+      if (listEl) {
+        listEl.textContent = "";
+        listEl.hidden = true;
+      }
+      if (emptyEl) emptyEl.hidden = true;
+      if (errorEl) errorEl.hidden = true;
+      if (loadMoreWrap) loadMoreWrap.hidden = true;
+
+      try {
+        const data = await fetchNewsWindow(
+          {
+            start: activeRange.startUtc,
+            end: activeRange.endUtc,
+            profile,
+            tag: activeTag || undefined,
+          },
+          { signal: controller.signal }
+        );
+
+        if (loadingEl) loadingEl.hidden = true;
+
+        if (data.items.length === 0) {
+          if (emptyEl) emptyEl.hidden = false;
+          if (emptyTitleEl) {
+            emptyTitleEl.textContent = activeTag
+              ? `当前标签 #${activeTag} 下最近 24 小时暂无资讯`
+              : "最近 24 小时该分类暂无资讯";
+          }
+          return;
+        }
+
+        if (listEl) {
+          for (const item of data.items) {
+            listEl.appendChild(
+              renderNewsCardElement(item, {
+                timeZone: clock.timeZone,
+                headingTag: "h2",
+                onTagClick: handleTagClick,
+              })
+            );
+          }
+          listEl.hidden = false;
+        }
+
+        nextCursor = data.next_cursor;
+        if (loadMoreWrap) {
+          loadMoreWrap.hidden = !(data.has_more && data.next_cursor);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (loadingEl) loadingEl.hidden = true;
+        if (errorEl) errorEl.hidden = false;
+        if (errorMsgEl) {
+          errorMsgEl.textContent =
+            err instanceof Error ? err.message : "资讯加载失败，请稍后重试。";
+        }
+      }
+    }
+
+    async function loadMore() {
+      if (loadingMore || !nextCursor || !loadMoreBtn) return;
+      loadingMore = true;
+      loadMoreBtn.disabled = true;
+      loadMoreBtn.textContent = "加载中…";
+
+      try {
+        const clock = getNewsClientClock();
+        const data = await fetchNewsWindow(
+          {
+            start: activeRange.startUtc,
+            end: activeRange.endUtc,
+            profile,
+            tag: activeTag || undefined,
+            cursor: nextCursor,
+          },
+          { signal: controller?.signal }
+        );
+
+        if (listEl) {
+          for (const item of data.items) {
+            listEl.appendChild(
+              renderNewsCardElement(item, {
+                timeZone: clock.timeZone,
+                headingTag: "h2",
+                onTagClick: handleTagClick,
+              })
+            );
+          }
+        }
+
+        nextCursor = data.next_cursor;
+        if (loadMoreWrap) {
+          loadMoreWrap.hidden = !(data.has_more && data.next_cursor);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (errorEl) errorEl.hidden = false;
+        if (errorMsgEl) {
+          errorMsgEl.textContent =
+            err instanceof Error ? err.message : "加载更多失败，请稍后重试。";
+        }
+      } finally {
+        loadingMore = false;
+        loadMoreBtn.disabled = false;
+        loadMoreBtn.textContent = "加载更多";
+      }
+    }
+
+    clearTagBtn?.addEventListener("click", () => {
+      activeTag = "";
+      syncTagUi();
+      void loadFirstPage();
     });
 
-    sortButtons.forEach(btn => {
-      btn.addEventListener("click", () => {
-        activeSort = btn.dataset.topicSort === "time" ? "time" : "importance";
-        sortButtons.forEach(b => {
-          const active = b.dataset.topicSort === activeSort;
-          b.dataset.active = String(active);
-          b.setAttribute("aria-pressed", String(active));
-        });
-        applyControls();
-      });
+    retryBtn?.addEventListener("click", () => {
+      void loadFirstPage();
     });
 
-    applyControls();
-    attachNewsLifecycle({ onRecompute: applyControls });
+    loadMoreBtn?.addEventListener("click", () => {
+      void loadMore();
+    });
+
+    const cleanup = () => {
+      controller?.abort();
+      metaController.abort();
+      document.removeEventListener("astro:before-swap", cleanup);
+    };
+    document.addEventListener("astro:before-swap", cleanup);
+
+    syncTagUi();
+    void loadFirstPage();
+    void loadMeta();
   }
 
-  initTopicControls();
-  document.addEventListener("astro:after-swap", initTopicControls);
+  initNewsTopic();
+  document.addEventListener("astro:after-swap", initNewsTopic);
 </script>

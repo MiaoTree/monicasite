@@ -4,21 +4,16 @@ import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Breadcrumb from "@/components/Breadcrumb.astro";
 import Footer from "@/components/Footer.astro";
-import NewsTimeBar from "@/components/NewsTimeBar.astro";
 import config from "@/config";
-import { getAssetPath } from "@/utils/withBase";
-import { getNewsStore } from "@/utils/news";
+import { NEWS_PROFILE_META, VALID_NEWS_PROFILES } from "@/utils/newsClient";
 
 const locale = Astro.currentLocale ?? config.site.lang;
-const store = getNewsStore();
-const manifestUrl = getAssetPath("news/index/manifest.json");
-const indexBaseUrl = getAssetPath("news/index/");
-const archiveBaseUrl = getRelativeLocaleUrl(locale, "news/archive/");
+const newsSearchUrl = getRelativeLocaleUrl(locale, "news/search");
 ---
 
 <Layout
   title={`资讯归档 | ${config.site.title}`}
-  description="按访客本地月份归档的历史公开资讯。"
+  description="按访客当地自然月归档的历史公开资讯。"
 >
   <Header />
 
@@ -28,12 +23,8 @@ const archiveBaseUrl = getRelativeLocaleUrl(locale, "news/archive/");
     id="main-content"
     class="app-layout py-6"
     data-pagefind-ignore
-    data-news-archive-index
-    data-news-enabled={String(store.enabled)}
-    data-schema-version={store.schemaVersion ? String(store.schemaVersion) : ""}
-    data-manifest-url={manifestUrl}
-    data-index-base-url={indexBaseUrl}
-    data-archive-base-url={archiveBaseUrl}
+    data-news-archive
+    data-news-search-url={newsSearchUrl}
   >
     <header class="border-border border-b pb-6">
       <div class="flex flex-wrap items-baseline justify-between gap-3">
@@ -50,57 +41,99 @@ const archiveBaseUrl = getRelativeLocaleUrl(locale, "news/archive/");
         </a>
       </div>
       <p class="text-muted-foreground mt-2 text-sm">
-        按当前所选时区的本地月份分组，跨月修订保留在原始发布（或首次采集）月份中。
+        按浏览器当地自然月换算 UTC 区间动态查询历史公开资讯。
       </p>
-      <NewsTimeBar />
+
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 text-xs">
+          <label for="archive-month-select" class="text-muted-foreground">
+            月份：
+          </label>
+          <select
+            id="archive-month-select"
+            class="border-border bg-card text-foreground rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums"
+          >
+          </select>
+        </div>
+
+        <nav
+          id="archive-profile-filters"
+          aria-label="按分类筛选归档"
+          class="flex flex-wrap items-center gap-1.5 text-xs"
+        >
+          <button
+            type="button"
+            data-archive-profile=""
+            data-active="true"
+            aria-pressed="true"
+            class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 font-medium transition-colors duration-200"
+          >
+            全部
+          </button>
+          {
+            VALID_NEWS_PROFILES.map(profile => (
+              <button
+                type="button"
+                data-archive-profile={profile}
+                data-active="false"
+                aria-pressed="false"
+                class="border-border bg-card text-muted-foreground hover:border-accent hover:text-foreground data-[active=true]:border-accent data-[active=true]:text-accent rounded-md border px-2.5 py-1 font-medium transition-colors duration-200"
+              >
+                {NEWS_PROFILE_META[profile].label}
+              </button>
+            ))
+          }
+        </nav>
+      </div>
     </header>
 
-    <p
-      id="archive-index-error"
-      hidden
-      role="alert"
-      class="border-border bg-card text-foreground mt-6 rounded-md border p-4 text-sm"
-    >
-      归档索引加载失败，请刷新重试。
-    </p>
-
     <ul
-      id="archive-month-list"
-      hidden={store.months.length === 0}
-      class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2"
+      id="archive-loading"
+      class="mt-6 grid grid-cols-1 gap-4"
+      aria-busy="true"
     >
-      {
-        store.months.map(month => {
-          const monthIssues = store.issuesByMonth.get(month) ?? [];
-          const monthEvents = store.eventsByMonth.get(month) ?? [];
-          const countLabel =
-            store.schemaVersion === 1
-              ? `${monthIssues.length} 期 · ${monthIssues.reduce((acc, issue) => acc + issue.ordered_ids.length, 0)} 条`
-              : `${monthEvents.length} 条`;
-          return (
-            <li class="list-none">
-              <a
-                href={getRelativeLocaleUrl(locale, `news/archive/${month}`)}
-                class="surface-card flex items-center justify-between p-4"
-              >
-                <span class="text-foreground font-mono text-base font-medium tabular-nums">
-                  {month}
-                </span>
-                <span class="text-muted-foreground text-xs">{countLabel}</span>
-              </a>
-            </li>
-          );
-        })
-      }
     </ul>
 
-    <p
-      id="archive-index-empty"
-      hidden={store.months.length > 0}
-      class="text-muted-foreground mt-8 text-sm"
+    <section
+      id="archive-error"
+      hidden
+      role="alert"
+      class="border-border bg-card mt-6 rounded-lg border p-6"
     >
-      {!store.enabled ? "资讯模块当前未启用。" : "当前暂无归档月份。"}
+      <p class="text-foreground text-sm font-medium">归档资讯加载失败</p>
+      <p
+        id="archive-error-msg"
+        class="text-muted-foreground mt-1.5 text-xs leading-relaxed"
+      >
+        无法读取该月公开资讯，请稍后重试。
+      </p>
+      <button
+        type="button"
+        id="archive-retry"
+        class="border-border bg-background text-foreground hover:border-accent mt-3 rounded-md border px-3 py-1.5 text-xs font-medium"
+      >
+        重试加载
+      </button>
+    </section>
+
+    <p
+      id="archive-empty"
+      hidden
+      class="border-border bg-card text-muted-foreground mt-6 rounded-lg border p-5 text-sm"
+    >
     </p>
+
+    <ul id="archive-list" hidden class="mt-6 grid grid-cols-1 gap-4"></ul>
+
+    <div id="archive-load-more-wrap" hidden class="mt-6 text-center">
+      <button
+        type="button"
+        id="archive-load-more"
+        class="border-border bg-card text-foreground hover:border-accent hover:text-accent rounded-md border px-4 py-2 text-sm font-medium transition-colors duration-200"
+      >
+        加载更多
+      </button>
+    </div>
   </main>
 
   <Footer />
@@ -108,114 +141,290 @@ const archiveBaseUrl = getRelativeLocaleUrl(locale, "news/archive/");
 
 <script>
   import {
-    attachNewsLifecycle,
-    fetchNewsManifest,
-    fetchNewsShards,
-    formatAllLocalTimes,
-    getReaderContext,
+    fetchNewsArchive,
+    fetchNewsMeta,
+    getNewsClientClock,
+    isValidNewsProfile,
+    renderNewsCardElement,
+    renderNewsSkeletons,
+    type NewsProfile,
   } from "@/utils/newsClient";
-  import {
-    getEffectiveEventTime,
-    getLocalMonthInTimeZone,
-  } from "@/utils/newsTime";
+  import { getLocalMonthUtcRange, getLocalYearMonth } from "@/utils/newsTime";
 
-  function initArchiveIndex() {
-    const main = document.querySelector<HTMLElement>(
-      "[data-news-archive-index]"
-    );
+  const MONTH_RE = /^(\d{4})-(\d{2})$/;
+
+  function parseYearMonth(raw: string | null): { year: number; month: number; ym: string } | null {
+    if (!raw) return null;
+    const match = MONTH_RE.exec(raw.trim());
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    if (month < 1 || month > 12 || year < 1970 || year > 9999) return null;
+    return { year, month, ym: `${year}-${String(month).padStart(2, "0")}` };
+  }
+
+  function initNewsArchive() {
+    const main = document.querySelector<HTMLElement>("[data-news-archive]");
     if (!main || main.dataset.bound === "true") return;
     main.dataset.bound = "true";
 
-    const enabled = main.dataset.newsEnabled === "true";
-    const schemaVersion = Number(main.dataset.schemaVersion || "0");
-    const manifestUrl = main.dataset.manifestUrl ?? "/news/index/manifest.json";
-    const indexBaseUrl = main.dataset.indexBaseUrl ?? "/news/index/";
-    const archiveBaseUrl = main.dataset.archiveBaseUrl ?? "/news/archive/";
+    const newsSearchUrl = main.dataset.newsSearchUrl ?? "/news/search/";
+    const monthSelect = document.getElementById(
+      "archive-month-select"
+    ) as HTMLSelectElement | null;
+    const profileNav = document.getElementById("archive-profile-filters");
+    const loadingEl = document.getElementById("archive-loading");
+    const errorEl = document.getElementById("archive-error");
+    const errorMsgEl = document.getElementById("archive-error-msg");
+    const retryBtn = document.getElementById("archive-retry");
+    const emptyEl = document.getElementById("archive-empty");
+    const listEl = document.getElementById("archive-list");
+    const loadMoreWrap = document.getElementById("archive-load-more-wrap");
+    const loadMoreBtn = document.getElementById(
+      "archive-load-more"
+    ) as HTMLButtonElement | null;
 
-    const listEl = document.getElementById("archive-month-list");
-    const emptyEl = document.getElementById("archive-index-empty");
-    const errorEl = document.getElementById("archive-index-error");
+    const clock = getNewsClientClock();
+    const currentLocal = getLocalYearMonth(clock.nowMs, clock.timeZone);
+    const params = new URLSearchParams(window.location.search);
 
-    async function recompute() {
-      const ctx = getReaderContext();
-      const tz = ctx.tz.timeZone;
-      formatAllLocalTimes(main!, tz, ctx.tz.fallbackNotice);
+    let selectedMonth = parseYearMonth(params.get("month")) ?? currentLocal;
+    const rawProfile = params.get("profile");
+    let activeProfile: NewsProfile | "" = isValidNewsProfile(rawProfile)
+      ? rawProfile
+      : "";
+    let nextCursor: string | null = null;
+    let activeRange = getLocalMonthUtcRange(
+      selectedMonth.year,
+      selectedMonth.month,
+      clock.timeZone
+    );
+    let controller: AbortController | null = null;
+    let loadingMore = false;
 
-      if (!enabled || schemaVersion === 1) return;
+    const profileBtns = profileNav
+      ? Array.from(
+          profileNav.querySelectorAll<HTMLButtonElement>("[data-archive-profile]")
+        )
+      : [];
 
-      try {
-        const manifest = await fetchNewsManifest(manifestUrl);
-        if (errorEl) errorEl.hidden = true;
+    function syncUrl() {
+      const current = new URLSearchParams(window.location.search);
+      const next = new URLSearchParams();
+      if (current.has("tz")) next.set("tz", current.get("tz")!);
+      if (current.has("now")) next.set("now", current.get("now")!);
+      next.set("month", selectedMonth.ym);
+      if (activeProfile) next.set("profile", activeProfile);
+      const qs = next.toString();
+      history.replaceState(
+        history.state,
+        "",
+        qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+      );
+    }
 
-        const allUtcMonths = manifest.months
-          .filter(m => m.count > 0)
-          .map(m => m.month);
-        const { records } = await fetchNewsShards(
-          manifest,
-          indexBaseUrl,
-          allUtcMonths
-        );
-
-        const countsByLocalMonth = new Map<string, number>();
-        for (const rec of records) {
-          const eff = getEffectiveEventTime(rec);
-          if (eff.ms > ctx.visitNowMs) continue;
-          const localMonth = getLocalMonthInTimeZone(eff.ms, tz);
-          if (!localMonth) continue;
-          countsByLocalMonth.set(
-            localMonth,
-            (countsByLocalMonth.get(localMonth) ?? 0) + 1
-          );
-        }
-
-        const sortedMonths = Array.from(countsByLocalMonth.keys()).sort((a, b) =>
-          b.localeCompare(a)
-        );
-
-        if (listEl) {
-          listEl.textContent = "";
-          for (const month of sortedMonths) {
-            const count = countsByLocalMonth.get(month) ?? 0;
-            const li = document.createElement("li");
-            li.className = "list-none";
-
-            const a = document.createElement("a");
-            a.href = `${archiveBaseUrl.replace(/\/?$/, "/")}${month}/`;
-            a.className =
-              "surface-card flex items-center justify-between p-4";
-
-            const mSpan = document.createElement("span");
-            mSpan.className =
-              "text-foreground font-mono text-base font-medium tabular-nums";
-            mSpan.textContent = month;
-
-            const cSpan = document.createElement("span");
-            cSpan.className = "text-muted-foreground text-xs";
-            cSpan.textContent = `${count} 条`;
-
-            a.appendChild(mSpan);
-            a.appendChild(cSpan);
-            li.appendChild(a);
-            listEl.appendChild(li);
-          }
-          listEl.hidden = sortedMonths.length === 0;
-        }
-
-        if (emptyEl) {
-          emptyEl.hidden = sortedMonths.length > 0;
-          if (sortedMonths.length === 0) {
-            emptyEl.textContent = `当前时区（${tz}）暂无可归档的公开资讯。`;
-          }
-        }
-      } catch {
-        if (errorEl) errorEl.hidden = false;
+    function populateMonthOptions(metaMonths: string[]) {
+      if (!monthSelect) return;
+      const set = new Set<string>([currentLocal.ym, selectedMonth.ym]);
+      for (const m of metaMonths) {
+        if (parseYearMonth(m)) set.add(m);
+      }
+      const sorted = Array.from(set).sort((a, b) => b.localeCompare(a));
+      monthSelect.textContent = "";
+      for (const ym of sorted) {
+        const opt = document.createElement("option");
+        opt.value = ym;
+        opt.textContent = ym;
+        if (ym === selectedMonth.ym) opt.selected = true;
+        monthSelect.appendChild(opt);
       }
     }
 
-    void recompute();
-    attachNewsLifecycle({ onRecompute: recompute });
+    function syncProfileUi() {
+      for (const btn of profileBtns) {
+        const val = btn.dataset.archiveProfile ?? "";
+        const active = val === activeProfile;
+        btn.dataset.active = String(active);
+        btn.setAttribute("aria-pressed", String(active));
+      }
+    }
+
+    function navigateTagToSearch(tag: string) {
+      const current = new URLSearchParams(window.location.search);
+      const next = new URLSearchParams();
+      if (current.has("tz")) next.set("tz", current.get("tz")!);
+      if (current.has("now")) next.set("now", current.get("now")!);
+      next.set("q", tag);
+      window.location.href = `${newsSearchUrl}?${next.toString()}`;
+    }
+
+    async function loadMonthFirstPage() {
+      controller?.abort();
+      controller = new AbortController();
+      nextCursor = null;
+      loadingMore = false;
+
+      const latestClock = getNewsClientClock();
+      activeRange = getLocalMonthUtcRange(
+        selectedMonth.year,
+        selectedMonth.month,
+        latestClock.timeZone
+      );
+
+      if (loadingEl) {
+        loadingEl.textContent = "";
+        loadingEl.appendChild(renderNewsSkeletons(4));
+        loadingEl.hidden = false;
+      }
+      if (listEl) {
+        listEl.textContent = "";
+        listEl.hidden = true;
+      }
+      if (emptyEl) emptyEl.hidden = true;
+      if (errorEl) errorEl.hidden = true;
+      if (loadMoreWrap) loadMoreWrap.hidden = true;
+
+      try {
+        const data = await fetchNewsArchive(
+          {
+            start: activeRange.startUtc,
+            end: activeRange.endUtc,
+            profile: activeProfile || undefined,
+          },
+          { signal: controller.signal }
+        );
+
+        if (loadingEl) loadingEl.hidden = true;
+
+        if (data.items.length === 0) {
+          if (emptyEl) {
+            emptyEl.textContent = `${selectedMonth.ym} 暂无公开资讯。`;
+            emptyEl.hidden = false;
+          }
+          return;
+        }
+
+        if (listEl) {
+          for (const item of data.items) {
+            listEl.appendChild(
+              renderNewsCardElement(item, {
+                timeZone: latestClock.timeZone,
+                headingTag: "h2",
+                onTagClick: navigateTagToSearch,
+              })
+            );
+          }
+          listEl.hidden = false;
+        }
+
+        nextCursor = data.next_cursor;
+        if (loadMoreWrap) {
+          loadMoreWrap.hidden = !(data.has_more && data.next_cursor);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (loadingEl) loadingEl.hidden = true;
+        if (errorEl) errorEl.hidden = false;
+        if (errorMsgEl) {
+          errorMsgEl.textContent =
+            err instanceof Error ? err.message : "归档加载失败，请稍后重试。";
+        }
+      }
+    }
+
+    async function loadMore() {
+      if (loadingMore || !nextCursor || !loadMoreBtn) return;
+      loadingMore = true;
+      loadMoreBtn.disabled = true;
+      loadMoreBtn.textContent = "加载中…";
+
+      try {
+        const latestClock = getNewsClientClock();
+        const data = await fetchNewsArchive(
+          {
+            start: activeRange.startUtc,
+            end: activeRange.endUtc,
+            profile: activeProfile || undefined,
+            cursor: nextCursor,
+          },
+          { signal: controller?.signal }
+        );
+
+        if (listEl) {
+          for (const item of data.items) {
+            listEl.appendChild(
+              renderNewsCardElement(item, {
+                timeZone: latestClock.timeZone,
+                headingTag: "h2",
+                onTagClick: navigateTagToSearch,
+              })
+            );
+          }
+        }
+
+        nextCursor = data.next_cursor;
+        if (loadMoreWrap) {
+          loadMoreWrap.hidden = !(data.has_more && data.next_cursor);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (errorEl) errorEl.hidden = false;
+        if (errorMsgEl) {
+          errorMsgEl.textContent =
+            err instanceof Error ? err.message : "加载更多失败，请稍后重试。";
+        }
+      } finally {
+        loadingMore = false;
+        loadMoreBtn.disabled = false;
+        loadMoreBtn.textContent = "加载更多";
+      }
+    }
+
+    monthSelect?.addEventListener("change", () => {
+      const parsed = parseYearMonth(monthSelect.value);
+      if (!parsed) return;
+      selectedMonth = parsed;
+      syncUrl();
+      void loadMonthFirstPage();
+    });
+
+    for (const btn of profileBtns) {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.archiveProfile ?? "";
+        activeProfile = isValidNewsProfile(val) ? val : "";
+        syncProfileUi();
+        syncUrl();
+        void loadMonthFirstPage();
+      });
+    }
+
+    retryBtn?.addEventListener("click", () => {
+      void loadMonthFirstPage();
+    });
+
+    loadMoreBtn?.addEventListener("click", () => {
+      void loadMore();
+    });
+
+    const cleanup = () => {
+      controller?.abort();
+      document.removeEventListener("astro:before-swap", cleanup);
+    };
+    document.addEventListener("astro:before-swap", cleanup);
+
+    populateMonthOptions([]);
+    syncProfileUi();
+    void loadMonthFirstPage();
+
+    void fetchNewsMeta()
+      .then(meta => {
+        populateMonthOptions(meta.available_months);
+      })
+      .catch(() => {
+        // Keep current month selectable even if meta fails
+      });
   }
 
-  initArchiveIndex();
-  document.addEventListener("astro:after-swap", initArchiveIndex);
+  initNewsArchive();
+  document.addEventListener("astro:after-swap", initNewsArchive);
 </script>
