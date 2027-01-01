@@ -8,6 +8,8 @@
 .env
 .env.*
 !.env.example
+wrangler.toml
+.wrangler/
 
 # AI Working Artifacts & Local Config
 .tmp/
