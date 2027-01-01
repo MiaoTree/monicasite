@@ -15,16 +15,17 @@ export interface D1DatabaseLike {
   prepare(query: string): D1PreparedStatementLike;
 }
 
-export const VALID_NEWS_PROFILES = [
-  "ai-creator",
-  "tech-news",
-  "tech-blog",
-  "finance-news",
+export const NEWS_PROFILES = [
+  "ai-tech",
+  "tool-skill",
+  "finance-economy",
 ] as const;
 
-export type NewsProfile = (typeof VALID_NEWS_PROFILES)[number];
+export const VALID_NEWS_PROFILES = NEWS_PROFILES;
 
-const PROFILE_SET: ReadonlySet<string> = new Set(VALID_NEWS_PROFILES);
+export type NewsProfile = (typeof NEWS_PROFILES)[number];
+
+const PROFILE_SET: ReadonlySet<string> = new Set(NEWS_PROFILES);
 
 export const WINDOW_MAX_SPAN_MS = 168 * 60 * 60 * 1000; // 168 hours (7 days)
 export const ARCHIVE_MAX_SPAN_MS = 32 * 24 * 60 * 60 * 1000; // 32 days
@@ -39,12 +40,16 @@ export const D1_SCHEMA_STATEMENTS: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS public_news (
     id TEXT PRIMARY KEY,
     profile TEXT NOT NULL,
-    title TEXT NOT NULL,
-    summary TEXT NOT NULL,
+    title_zh TEXT NOT NULL,
+    summary_zh TEXT NOT NULL,
+    title_en TEXT NOT NULL,
+    summary_en TEXT NOT NULL,
     url TEXT NOT NULL,
     publisher TEXT NOT NULL DEFAULT '',
     tags_json TEXT NOT NULL DEFAULT '[]',
-    tags_text TEXT NOT NULL DEFAULT '',
+    tags_zh_text TEXT NOT NULL DEFAULT '',
+    tags_en_text TEXT NOT NULL DEFAULT '',
+    search_zh_text TEXT NOT NULL DEFAULT '',
     effective_time TEXT NOT NULL,
     published_at TEXT,
     collected_at TEXT NOT NULL,
@@ -56,27 +61,39 @@ export const D1_SCHEMA_STATEMENTS: readonly string[] = [
     ON public_news (effective_time DESC, id ASC)`,
   `CREATE INDEX IF NOT EXISTS idx_public_news_profile_time
     ON public_news (profile, effective_time DESC, id ASC)`,
+  `CREATE TABLE IF NOT EXISTS public_news_tags (
+    tag_id TEXT NOT NULL,
+    event_id TEXT NOT NULL REFERENCES public_news(id) ON DELETE CASCADE,
+    effective_time TEXT NOT NULL,
+    PRIMARY KEY (tag_id, event_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_public_news_tags_lookup
+    ON public_news_tags (tag_id, effective_time DESC, event_id ASC)`,
   `CREATE VIRTUAL TABLE IF NOT EXISTS public_news_fts USING fts5(
-    title,
-    summary,
-    tags_text,
+    title_zh,
+    summary_zh,
+    tags_zh_text,
+    search_zh_text,
+    title_en,
+    summary_en,
+    tags_en_text,
     content='public_news',
     content_rowid='rowid',
     tokenize='unicode61'
   )`,
   `CREATE TRIGGER IF NOT EXISTS public_news_ai AFTER INSERT ON public_news BEGIN
-    INSERT INTO public_news_fts(rowid, title, summary, tags_text)
-    VALUES (new.rowid, new.title, new.summary, new.tags_text);
+    INSERT INTO public_news_fts(rowid, title_zh, summary_zh, tags_zh_text, search_zh_text, title_en, summary_en, tags_en_text)
+    VALUES (new.rowid, new.title_zh, new.summary_zh, new.tags_zh_text, new.search_zh_text, new.title_en, new.summary_en, new.tags_en_text);
   END`,
   `CREATE TRIGGER IF NOT EXISTS public_news_ad AFTER DELETE ON public_news BEGIN
-    INSERT INTO public_news_fts(public_news_fts, rowid, title, summary, tags_text)
-    VALUES ('delete', old.rowid, old.title, old.summary, old.tags_text);
+    INSERT INTO public_news_fts(public_news_fts, rowid, title_zh, summary_zh, tags_zh_text, search_zh_text, title_en, summary_en, tags_en_text)
+    VALUES ('delete', old.rowid, old.title_zh, old.summary_zh, old.tags_zh_text, old.search_zh_text, old.title_en, old.summary_en, old.tags_en_text);
   END`,
   `CREATE TRIGGER IF NOT EXISTS public_news_au AFTER UPDATE ON public_news BEGIN
-    INSERT INTO public_news_fts(public_news_fts, rowid, title, summary, tags_text)
-    VALUES ('delete', old.rowid, old.title, old.summary, old.tags_text);
-    INSERT INTO public_news_fts(rowid, title, summary, tags_text)
-    VALUES (new.rowid, new.title, new.summary, new.tags_text);
+    INSERT INTO public_news_fts(public_news_fts, rowid, title_zh, summary_zh, tags_zh_text, search_zh_text, title_en, summary_en, tags_en_text)
+    VALUES ('delete', old.rowid, old.title_zh, old.summary_zh, old.tags_zh_text, old.search_zh_text, old.title_en, old.summary_en, old.tags_en_text);
+    INSERT INTO public_news_fts(rowid, title_zh, summary_zh, tags_zh_text, search_zh_text, title_en, summary_en, tags_en_text)
+    VALUES (new.rowid, new.title_zh, new.summary_zh, new.tags_zh_text, new.search_zh_text, new.title_en, new.summary_en, new.tags_en_text);
   END`,
   `CREATE TABLE IF NOT EXISTS sync_meta (
     key TEXT PRIMARY KEY,
@@ -104,14 +121,22 @@ export interface NewsCursor {
   id: string;
 }
 
+export interface PublicNewsTag {
+  id: string;
+  zh: string;
+  en: string;
+}
+
 export interface PublicNewsItem {
   id: string;
   profile: NewsProfile;
-  title: string;
-  summary: string;
+  title_zh: string;
+  summary_zh: string;
+  title_en: string;
+  summary_en: string;
   url: string;
   publisher: string;
-  tags: string[];
+  tags: PublicNewsTag[];
   effective_time: string;
   published_at: string | null;
   collected_at: string;
@@ -146,6 +171,7 @@ export interface ArchiveQueryInput {
   start?: string | null;
   end?: string | null;
   profile?: string | null;
+  tag?: string | null;
   cursor?: string | null;
   limit?: string | number | null;
 }
@@ -155,15 +181,18 @@ export interface SearchQueryInput {
   start?: string | null;
   end?: string | null;
   profile?: string | null;
+  tag?: string | null;
   cursor?: string | null;
   limit?: string | number | null;
 }
 
-interface PublicNewsRow {
+export interface PublicNewsRow {
   id: string;
   profile: string;
-  title: string;
-  summary: string;
+  title_zh: string;
+  summary_zh: string;
+  title_en: string;
+  summary_en: string;
   url: string;
   publisher: string;
   tags_json: string;
@@ -250,7 +279,7 @@ export function parseProfile(
     throw new NewsApiError(
       400,
       "INVALID_PROFILE",
-      `profile must be one of: ${VALID_NEWS_PROFILES.join(", ")}`
+      `profile must be one of: ${NEWS_PROFILES.join(", ")}`
     );
   }
   return raw as NewsProfile;
@@ -363,7 +392,10 @@ export function decodeCursor(
     ) {
       throw new Error("Invalid cursor fields");
     }
-    const parsedTs = parseUtcIsoTimestamp(effectiveTime, "cursor.effective_time");
+    const parsedTs = parseUtcIsoTimestamp(
+      effectiveTime,
+      "cursor.effective_time"
+    );
     return { effective_time: parsedTs.iso, id };
   } catch (err) {
     if (err instanceof NewsApiError) {
@@ -469,6 +501,21 @@ export function isSafePublicHttpUrl(raw: unknown): raw is string {
   }
 }
 
+const CJK_CHAR_RE = /([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])/g;
+const CJK_PUNCT_RE = /[\u3000-\u303f\uff00-\uffef]/g;
+const HAS_CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+
+export function segmentCjkForFts(text: string): string {
+  if (!text) {
+    return "";
+  }
+  return text
+    .replace(CJK_PUNCT_RE, " ")
+    .replace(CJK_CHAR_RE, " $1 ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 export function buildSafeFtsQuery(raw: string): string | null {
   const trimmed = raw.trim();
   if (trimmed.length === 0) {
@@ -490,17 +537,43 @@ export function buildSafeFtsQuery(raw: string): string | null {
     return null;
   }
 
-  return tokens.map(token => `"${token}"`).join(" ");
+  const phrases = tokens
+    .map(token => {
+      if (HAS_CJK_RE.test(token)) {
+        const segmented = segmentCjkForFts(token);
+        return segmented.length > 0 ? `"${segmented}"` : null;
+      }
+      return `"${token}"`;
+    })
+    .filter((phrase): phrase is string => phrase !== null);
+
+  return phrases.length > 0 ? phrases.join(" ") : null;
 }
 
-function parseTagsJson(raw: string): string[] {
+function parseTagsJson(raw: string): PublicNewsTag[] {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string");
+    const tags: PublicNewsTag[] = [];
+    const seen = new Set<string>();
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const record = item as Record<string, unknown>;
+      const id = typeof record.id === "string" ? record.id.trim() : "";
+      const zh = typeof record.zh === "string" ? record.zh.trim() : "";
+      const en = typeof record.en === "string" ? record.en.trim() : "";
+      if (!id || !zh || !en || seen.has(id)) continue;
+      seen.add(id);
+      tags.push({ id, zh, en });
+    }
+    return tags;
   } catch {
     return [];
   }
+}
+
+function hasNonEmptyText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
 }
 
 export function serializePublicNewsRow(
@@ -512,11 +585,21 @@ export function serializePublicNewsRow(
   if (!PROFILE_SET.has(row.profile)) {
     return null;
   }
+  if (
+    !hasNonEmptyText(row.title_zh) ||
+    !hasNonEmptyText(row.summary_zh) ||
+    !hasNonEmptyText(row.title_en) ||
+    !hasNonEmptyText(row.summary_en)
+  ) {
+    return null;
+  }
   return {
     id: row.id,
     profile: row.profile as NewsProfile,
-    title: row.title,
-    summary: row.summary,
+    title_zh: row.title_zh,
+    summary_zh: row.summary_zh,
+    title_en: row.title_en,
+    summary_en: row.summary_en,
     url: row.url,
     publisher: row.publisher ?? "",
     tags: parseTagsJson(row.tags_json),
@@ -556,162 +639,40 @@ function buildPaginatedResponse(
 }
 
 const PUBLIC_COLUMNS =
-  "id, profile, title, summary, url, publisher, tags_json, effective_time, published_at, collected_at, score, revision_no, updated_at";
+  "id, profile, title_zh, summary_zh, title_en, summary_en, url, publisher, tags_json, effective_time, published_at, collected_at, score, revision_no, updated_at";
 
 const PREFIXED_PUBLIC_COLUMNS =
-  "p.id, p.profile, p.title, p.summary, p.url, p.publisher, p.tags_json, p.effective_time, p.published_at, p.collected_at, p.score, p.revision_no, p.updated_at";
+  "n.id, n.profile, n.title_zh, n.summary_zh, n.title_en, n.summary_en, n.url, n.publisher, n.tags_json, n.effective_time, n.published_at, n.collected_at, n.score, n.revision_no, n.updated_at";
 
-export async function queryNewsWindow(
+const COMPLETENESS_SQL_UNALIASED =
+  "trim(title_zh) != '' AND trim(summary_zh) != '' AND trim(title_en) != '' AND trim(summary_en) != ''";
+
+const COMPLETENESS_SQL_ALIASED =
+  "trim(n.title_zh) != '' AND trim(n.summary_zh) != '' AND trim(n.title_en) != '' AND trim(n.summary_en) != ''";
+
+async function queryIndexedList(
   db: D1DatabaseLike,
-  input: WindowQueryInput
+  opts: {
+    range?: { start: string; end: string };
+    profile?: NewsProfile;
+    tag?: string;
+    cursor?: NewsCursor;
+    limit: number;
+  }
 ): Promise<NewsQueryResponse> {
-  const { start, end } = validateTimeRange(
-    input.start,
-    input.end,
-    WINDOW_MAX_SPAN_MS
-  );
-  const profile = parseProfile(input.profile);
-  const tag = parseTag(input.tag);
-  const cursor = decodeCursor(input.cursor);
-  const limit = parseLimit(input.limit, DEFAULT_WINDOW_LIMIT);
-
-  const conditions: string[] = [];
-  const params: unknown[] = [];
-
-  if (profile !== undefined) {
-    conditions.push("profile = ?");
-    params.push(profile);
-  }
-
-  conditions.push("effective_time >= ? AND effective_time < ?");
-  params.push(start, end);
-
-  if (cursor !== undefined) {
-    conditions.push(
-      "effective_time <= ? AND (effective_time < ? OR (effective_time = ? AND id > ?))"
-    );
-    params.push(
-      cursor.effective_time,
-      cursor.effective_time,
-      cursor.effective_time,
-      cursor.id
-    );
-  }
+  const { range, profile, tag, cursor, limit } = opts;
 
   if (tag !== undefined) {
-    conditions.push(
-      "EXISTS (SELECT 1 FROM json_each(public_news.tags_json) WHERE json_each.value = ?)"
-    );
-    params.push(tag);
-  }
+    const conditions: string[] = ["t.tag_id = ?"];
+    const params: unknown[] = [tag];
 
-  const sql = `SELECT ${PUBLIC_COLUMNS}
-    FROM public_news
-    WHERE ${conditions.join(" AND ")}
-    ORDER BY effective_time DESC, id ASC
-    LIMIT ?`;
-  params.push(limit + 1);
-
-  const result = await db
-    .prepare(sql)
-    .bind(...params)
-    .all<PublicNewsRow>();
-  return buildPaginatedResponse(result.results, limit);
-}
-
-export async function queryNewsArchive(
-  db: D1DatabaseLike,
-  input: ArchiveQueryInput
-): Promise<NewsQueryResponse> {
-  const { start, end } = validateTimeRange(
-    input.start,
-    input.end,
-    ARCHIVE_MAX_SPAN_MS
-  );
-  const profile = parseProfile(input.profile);
-  const cursor = decodeCursor(input.cursor);
-  const limit = parseLimit(input.limit, DEFAULT_ARCHIVE_LIMIT);
-
-  const conditions: string[] = [];
-  const params: unknown[] = [];
-
-  if (profile !== undefined) {
-    conditions.push("profile = ?");
-    params.push(profile);
-  }
-
-  conditions.push("effective_time >= ? AND effective_time < ?");
-  params.push(start, end);
-
-  if (cursor !== undefined) {
-    conditions.push(
-      "effective_time <= ? AND (effective_time < ? OR (effective_time = ? AND id > ?))"
-    );
-    params.push(
-      cursor.effective_time,
-      cursor.effective_time,
-      cursor.effective_time,
-      cursor.id
-    );
-  }
-
-  const sql = `SELECT ${PUBLIC_COLUMNS}
-    FROM public_news
-    WHERE ${conditions.join(" AND ")}
-    ORDER BY effective_time DESC, id ASC
-    LIMIT ?`;
-  params.push(limit + 1);
-
-  const result = await db
-    .prepare(sql)
-    .bind(...params)
-    .all<PublicNewsRow>();
-  return buildPaginatedResponse(result.results, limit);
-}
-
-export async function queryNewsSearch(
-  db: D1DatabaseLike,
-  input: SearchQueryInput
-): Promise<NewsQueryResponse> {
-  const hasStart = input.start !== undefined && input.start !== null && input.start !== "";
-  const hasEnd = input.end !== undefined && input.end !== null && input.end !== "";
-  let range: { start: string; end: string } | undefined;
-  if (hasStart || hasEnd) {
-    if (!hasStart || !hasEnd) {
-      throw new NewsApiError(
-        400,
-        "INVALID_RANGE",
-        "start and end must both be provided when filtering search by time"
-      );
-    }
-    range = validateTimeRange(input.start, input.end);
-  }
-
-  const profile = parseProfile(input.profile);
-  const cursor = decodeCursor(input.cursor);
-  const limit = parseLimit(input.limit, DEFAULT_SEARCH_LIMIT);
-
-  const rawQuery = typeof input.q === "string" ? input.q.trim() : "";
-  if (rawQuery.length > 0) {
-    const ftsQuery = buildSafeFtsQuery(rawQuery);
-    if (ftsQuery === null) {
-      return { items: [], next_cursor: null, has_more: false };
-    }
-
-    const conditions: string[] = ["public_news_fts MATCH ?"];
-    const params: unknown[] = [ftsQuery];
-
-    if (profile !== undefined) {
-      conditions.push("p.profile = ?");
-      params.push(profile);
-    }
     if (range !== undefined) {
-      conditions.push("p.effective_time >= ? AND p.effective_time < ?");
+      conditions.push("t.effective_time >= ? AND t.effective_time < ?");
       params.push(range.start, range.end);
     }
     if (cursor !== undefined) {
       conditions.push(
-        "p.effective_time <= ? AND (p.effective_time < ? OR (p.effective_time = ? AND p.id > ?))"
+        "t.effective_time <= ? AND (t.effective_time < ? OR (t.effective_time = ? AND t.event_id > ?))"
       );
       params.push(
         cursor.effective_time,
@@ -720,12 +681,17 @@ export async function queryNewsSearch(
         cursor.id
       );
     }
+    if (profile !== undefined) {
+      conditions.push("n.profile = ?");
+      params.push(profile);
+    }
+    conditions.push(COMPLETENESS_SQL_ALIASED);
 
     const sql = `SELECT ${PREFIXED_PUBLIC_COLUMNS}
-      FROM public_news_fts
-      JOIN public_news AS p ON p.rowid = public_news_fts.rowid
+      FROM public_news_tags AS t
+      JOIN public_news AS n ON n.id = t.event_id
       WHERE ${conditions.join(" AND ")}
-      ORDER BY p.effective_time DESC, p.id ASC
+      ORDER BY t.effective_time DESC, t.event_id ASC
       LIMIT ?`;
     params.push(limit + 1);
 
@@ -736,7 +702,6 @@ export async function queryNewsSearch(
     return buildPaginatedResponse(result.results, limit);
   }
 
-  // No q: use time/profile index directly
   const conditions: string[] = [];
   const params: unknown[] = [];
 
@@ -759,12 +724,11 @@ export async function queryNewsSearch(
       cursor.id
     );
   }
+  conditions.push(COMPLETENESS_SQL_UNALIASED);
 
-  const whereClause =
-    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const sql = `SELECT ${PUBLIC_COLUMNS}
     FROM public_news
-    ${whereClause}
+    WHERE ${conditions.join(" AND ")}
     ORDER BY effective_time DESC, id ASC
     LIMIT ?`;
   params.push(limit + 1);
@@ -774,6 +738,118 @@ export async function queryNewsSearch(
     .bind(...params)
     .all<PublicNewsRow>();
   return buildPaginatedResponse(result.results, limit);
+}
+
+export async function queryNewsWindow(
+  db: D1DatabaseLike,
+  input: WindowQueryInput
+): Promise<NewsQueryResponse> {
+  const range = validateTimeRange(input.start, input.end, WINDOW_MAX_SPAN_MS);
+  const profile = parseProfile(input.profile);
+  const tag = parseTag(input.tag);
+  const cursor = decodeCursor(input.cursor);
+  const limit = parseLimit(input.limit, DEFAULT_WINDOW_LIMIT);
+
+  return queryIndexedList(db, { range, profile, tag, cursor, limit });
+}
+
+export async function queryNewsArchive(
+  db: D1DatabaseLike,
+  input: ArchiveQueryInput
+): Promise<NewsQueryResponse> {
+  const range = validateTimeRange(input.start, input.end, ARCHIVE_MAX_SPAN_MS);
+  const profile = parseProfile(input.profile);
+  const tag = parseTag(input.tag);
+  const cursor = decodeCursor(input.cursor);
+  const limit = parseLimit(input.limit, DEFAULT_ARCHIVE_LIMIT);
+
+  return queryIndexedList(db, { range, profile, tag, cursor, limit });
+}
+
+export async function queryNewsSearch(
+  db: D1DatabaseLike,
+  input: SearchQueryInput
+): Promise<NewsQueryResponse> {
+  const hasStart =
+    input.start !== undefined && input.start !== null && input.start !== "";
+  const hasEnd =
+    input.end !== undefined && input.end !== null && input.end !== "";
+  let range: { start: string; end: string } | undefined;
+  if (hasStart || hasEnd) {
+    if (!hasStart || !hasEnd) {
+      throw new NewsApiError(
+        400,
+        "INVALID_RANGE",
+        "start and end must both be provided when filtering search by time"
+      );
+    }
+    range = validateTimeRange(input.start, input.end);
+  }
+
+  const profile = parseProfile(input.profile);
+  const tag = parseTag(input.tag);
+  const cursor = decodeCursor(input.cursor);
+  const limit = parseLimit(input.limit, DEFAULT_SEARCH_LIMIT);
+
+  const rawQuery = typeof input.q === "string" ? input.q.trim() : "";
+  if (rawQuery.length > 0) {
+    const ftsQuery = buildSafeFtsQuery(rawQuery);
+    if (ftsQuery === null) {
+      return { items: [], next_cursor: null, has_more: false };
+    }
+
+    const joins: string[] = [
+      "JOIN public_news AS n ON n.rowid = public_news_fts.rowid",
+    ];
+    const conditions: string[] = ["public_news_fts MATCH ?"];
+    const params: unknown[] = [];
+
+    if (tag !== undefined) {
+      joins.push(
+        "JOIN public_news_tags AS t ON t.event_id = n.id AND t.tag_id = ?"
+      );
+      params.push(tag);
+    }
+
+    params.push(ftsQuery);
+
+    if (profile !== undefined) {
+      conditions.push("n.profile = ?");
+      params.push(profile);
+    }
+    if (range !== undefined) {
+      conditions.push("n.effective_time >= ? AND n.effective_time < ?");
+      params.push(range.start, range.end);
+    }
+    if (cursor !== undefined) {
+      conditions.push(
+        "n.effective_time <= ? AND (n.effective_time < ? OR (n.effective_time = ? AND n.id > ?))"
+      );
+      params.push(
+        cursor.effective_time,
+        cursor.effective_time,
+        cursor.effective_time,
+        cursor.id
+      );
+    }
+    conditions.push(COMPLETENESS_SQL_ALIASED);
+
+    const sql = `SELECT ${PREFIXED_PUBLIC_COLUMNS}
+      FROM public_news_fts
+      ${joins.join("\n      ")}
+      WHERE ${conditions.join(" AND ")}
+      ORDER BY n.effective_time DESC, n.id ASC
+      LIMIT ?`;
+    params.push(limit + 1);
+
+    const result = await db
+      .prepare(sql)
+      .bind(...params)
+      .all<PublicNewsRow>();
+    return buildPaginatedResponse(result.results, limit);
+  }
+
+  return queryIndexedList(db, { range, profile, tag, cursor, limit });
 }
 
 export async function queryNewsMeta(

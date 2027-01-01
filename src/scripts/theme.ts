@@ -45,6 +45,18 @@ function applyTheme(targetDocument: Document = document): void {
   );
   buttons.forEach(btn => {
     const option = btn.dataset.themeOption;
+    if (option === "appearance") {
+      const isActive = themeMode === "light" || themeMode === "dark";
+      btn.setAttribute("aria-pressed", String(isActive));
+      btn.dataset.active = String(isActive);
+      const label =
+        resolved === "dark" ? btn.dataset.labelDark : btn.dataset.labelLight;
+      if (label) {
+        btn.setAttribute("aria-label", label);
+        btn.title = label;
+      }
+      return;
+    }
     const isActive = option === themeMode;
     btn.setAttribute("aria-pressed", String(isActive));
     btn.dataset.active = String(isActive);
@@ -78,6 +90,11 @@ function bindThemeToggle(): void {
     btn.dataset.themeBound = "true";
     btn.addEventListener("click", () => {
       const option = btn.dataset.themeOption;
+      if (option === "appearance") {
+        const resolved = resolveTheme(themeMode);
+        setThemeMode(resolved === "dark" ? "light" : "dark");
+        return;
+      }
       if (isThemeMode(option)) {
         setThemeMode(option);
       }

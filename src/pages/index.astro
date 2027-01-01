@@ -1,36 +1,24 @@
 ---
-import { getCollection, getEntry, render } from "astro:content";
+import { getEntry } from "astro:content";
 import { getRelativeLocaleUrl } from "astro:i18n";
-import IconRss from "@/assets/icons/IconRss.svg";
 import IconArrowRight from "@/assets/icons/IconArrowRight.svg";
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
-import PostCard from "@/components/PostCard.astro";
-import ToolCard from "@/components/ToolCard.astro";
 import LinkButton from "@/components/LinkButton.astro";
-import { getSortedPosts } from "@/utils/getSortedPosts";
-import { getSortedTools } from "@/utils/getSortedTools";
+import { NEWS_UI_COPY, resolveNewsLocale } from "@/utils/newsClient";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
 
-const { posts: postsConfig } = config;
 const locale = Astro.currentLocale ?? config.site.lang;
+const newsLocale = resolveNewsLocale(locale);
+const newsCopy = NEWS_UI_COPY[newsLocale];
 const t = useTranslations(locale);
 
 const homeEntry = await getEntry("pages", "home");
 if (!homeEntry) {
   throw new Error("Missing content entry: `src/content/pages/home.md`");
 }
-const { Content: HomeIntro } = await render(homeEntry);
-
-const allPosts = await getCollection("posts");
-const recentPosts = getSortedPosts(allPosts).slice(0, postsConfig.perIndex);
-
-const allTools = await getCollection("tools");
-const featuredTools = getSortedTools(allTools).filter(
-  ({ data }) => data.featured
-);
 
 const homePath = getRelativeLocaleUrl(locale, "");
 const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
@@ -47,38 +35,14 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
     data-home-path={homePath}
     class="app-layout py-10"
   >
-    <section id="hero" class="border-border border-b pb-8">
-      <div class="flex items-center justify-between gap-4">
-        <h1
-          class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl"
-        >
-          {homeEntry.data.title}
-        </h1>
-        <a
-          target="_blank"
-          rel="noopener noreferrer"
-          href={`${import.meta.env.BASE_URL.replace(/\/?$/, "/")}rss.xml`}
-          class="text-muted-foreground hover:text-accent inline-flex items-center gap-1 text-xs"
-          aria-label="RSS Feed"
-          title="RSS Feed"
-        >
-          <IconRss width={16} height={16} class="stroke-current" />
-          <span>RSS</span>
-        </a>
-      </div>
-
-      <div
-        class="text-muted-foreground mt-3 max-w-[65ch] space-y-2 text-base leading-[1.7]"
-      >
-        <HomeIntro />
-      </div>
-    </section>
+    <h1 class="sr-only">{homeEntry.data.title}</h1>
 
     <section
       id="featured-news"
-      class="border-border border-b py-10"
+      class="py-2"
       data-pagefind-ignore
       data-home-news
+      data-locale={newsLocale}
       data-news-url={newsHomeUrl}
     >
       <div class="mb-5 flex items-baseline justify-between gap-4">
@@ -89,7 +53,7 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
             {t.home.featuredNews}
           </h2>
           <span class="text-muted-foreground font-mono text-xs tabular-nums">
-            最近 24 小时
+            {newsCopy.last24Hours}
           </span>
         </div>
         <LinkButton
@@ -101,7 +65,11 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
         </LinkButton>
       </div>
 
-      <ul id="home-news-loading" class="grid grid-cols-1 gap-4" aria-busy="true">
+      <ul
+        id="home-news-loading"
+        class="grid grid-cols-1 gap-4"
+        aria-busy="true"
+      >
         <li class="list-none" aria-hidden="true">
           <div class="surface-card space-y-3 p-5">
             <div class="bg-muted h-3 w-48 rounded"></div>
@@ -112,19 +80,14 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
         </li>
       </ul>
 
-      <ul
-        id="home-featured-list"
-        hidden
-        class="grid grid-cols-1 gap-4"
-      >
-      </ul>
+      <ul id="home-featured-list" hidden class="grid grid-cols-1 gap-4"></ul>
 
       <p
         id="home-news-empty"
         hidden
         class="border-border bg-card text-muted-foreground rounded-lg border p-4 text-sm"
       >
-        最近 24 小时暂无公开资讯，可前往资讯页或按月归档查看历史内容。
+        {newsCopy.homeEmpty}
       </p>
 
       <div
@@ -134,67 +97,17 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
         class="border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm"
       >
         <span id="home-news-error-msg" class="text-muted-foreground">
-          资讯加载失败，请稍后重试。
+          {newsCopy.homeLoadFailed}
         </span>
         <button
           type="button"
           id="home-news-retry"
           class="border-border bg-background text-foreground hover:border-accent rounded-md border px-3 py-1 text-xs font-medium"
         >
-          重试
+          {newsCopy.retryShort}
         </button>
       </div>
     </section>
-
-    {
-      featuredTools.length > 0 && (
-        <section id="featured-tools" class="border-border border-b py-10">
-          <div class="mb-5 flex items-baseline justify-between gap-4">
-            <h2 class="text-foreground text-lg font-semibold tracking-tight sm:text-xl">
-              {t.home.featuredTools}
-            </h2>
-            <LinkButton
-              href={getRelativeLocaleUrl(locale, "tools")}
-              class="text-muted-foreground hover:text-accent inline-flex items-center gap-1 text-sm"
-            >
-              <span>{t.home.allTools}</span>
-              <IconArrowRight class="size-4" />
-            </LinkButton>
-          </div>
-
-          <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {featuredTools.map(tool => (
-              <ToolCard variant="h3" {...tool} />
-            ))}
-          </ul>
-        </section>
-      )
-    }
-
-    {
-      recentPosts.length > 0 && (
-        <section id="recent-posts" class="py-10">
-          <div class="mb-5 flex items-baseline justify-between gap-4">
-            <h2 class="text-foreground text-lg font-semibold tracking-tight sm:text-xl">
-              {t.home.recentPosts}
-            </h2>
-            <LinkButton
-              href={getRelativeLocaleUrl(locale, "posts")}
-              class="text-muted-foreground hover:text-accent inline-flex items-center gap-1 text-sm"
-            >
-              <span>{t.home.allPosts}</span>
-              <IconArrowRight class="size-4" />
-            </LinkButton>
-          </div>
-
-          <ul class="grid grid-cols-1 gap-4">
-            {recentPosts.map(post => (
-              <PostCard variant="h3" {...post} />
-            ))}
-          </ul>
-        </section>
-      )
-    }
   </main>
   <Footer />
 </Layout>
@@ -203,8 +116,11 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
   import {
     fetchNewsWindow,
     getNewsClientClock,
+    NEWS_UI_COPY,
     renderNewsCardElement,
     renderNewsSkeletons,
+    resolveNewsLocale,
+    type NewsCardTagModel,
   } from "@/utils/newsClient";
   import { getLast24hUtcRange } from "@/utils/newsTime";
 
@@ -222,6 +138,8 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
     if (!section || section.dataset.bound === "true") return;
     section.dataset.bound = "true";
 
+    const locale = resolveNewsLocale(section.dataset.locale);
+    const copy = NEWS_UI_COPY[locale];
     const newsUrl = section.dataset.newsUrl ?? "/news/";
     const loadingEl = document.getElementById("home-news-loading");
     const listEl = document.getElementById("home-featured-list");
@@ -232,12 +150,12 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
 
     let controller: AbortController | null = null;
 
-    function navigateWithTag(tag: string) {
+    function navigateWithTag(tag: NewsCardTagModel) {
       const current = new URLSearchParams(window.location.search);
       const next = new URLSearchParams();
       if (current.has("tz")) next.set("tz", current.get("tz")!);
       if (current.has("now")) next.set("now", current.get("now")!);
-      next.set("tag", tag);
+      next.set("tag", tag.id);
       window.location.href = `${newsUrl}?${next.toString()}`;
     }
 
@@ -259,7 +177,7 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
         const range = getLast24hUtcRange(clock.nowMs);
         const data = await fetchNewsWindow(
           { start: range.startUtc, end: range.endUtc, limit: 3 },
-          { signal: controller.signal }
+          { signal: controller.signal, locale }
         );
 
         if (loadingEl) loadingEl.hidden = true;
@@ -276,6 +194,7 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
             listEl.appendChild(
               renderNewsCardElement(item, {
                 timeZone: clock.timeZone,
+                locale,
                 headingTag: "h3",
                 onTagClick: navigateWithTag,
               })
@@ -291,7 +210,7 @@ const newsHomeUrl = getRelativeLocaleUrl(locale, "news");
         if (errorEl) errorEl.hidden = false;
         if (errorMsgEl) {
           errorMsgEl.textContent =
-            err instanceof Error ? err.message : "资讯加载失败，请稍后重试。";
+            err instanceof Error ? err.message : copy.homeLoadFailed;
         }
       }
     }

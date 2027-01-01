@@ -10,11 +10,17 @@ export default {
     about: "关于",
     archives: "归档",
     search: "搜索",
+    rss: "订阅",
   },
   theme: {
     light: "浅色模式",
     dark: "深色模式",
     system: "跟随系统",
+    appearance: "切换浅色与深色",
+  },
+  locale: {
+    switchToEn: "切换到英文",
+    switchToZh: "切换到中文",
   },
   post: {
     publishedAt: "发布于",
@@ -58,6 +64,15 @@ export default {
   footer: {
     copyright: "版权所有",
     allRightsReserved: "Monica",
+    copyEmail: "复制邮箱地址",
+    emailCopied: "邮箱地址已复制到剪贴板，发邮件联系作者",
+    emailCopyFailed: "复制失败，请手动复制邮箱地址",
+  },
+  subscribe: {
+    title: "订阅",
+    description: "这里是文章订阅。把下面的地址加入阅读器，即可接收新文章。",
+    feedLabel: "订阅地址",
+    openFeed: "打开订阅源",
   },
   pages: {
     tagTitle: "标签",
@@ -81,6 +96,7 @@ export default {
     openMenu: "打开导航菜单",
     closeMenu: "关闭导航菜单",
     toggleTheme: "切换外观主题",
+    mainNav: "主导航",
     searchPlaceholder: "搜索资讯与工具...",
     noResults: "未找到匹配结果",
     goToPreviousPage: "上一页",

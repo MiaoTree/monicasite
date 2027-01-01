@@ -6,6 +6,9 @@ import config from "@/config";
 import "@/styles/global.css";
 import CustomHead from "@/custom/Head.astro";
 import CustomBodyEnd from "@/custom/BodyEnd.astro";
+import localePrefSource from "@/utils/localePref.js?raw";
+
+const localeBoot = `(() => {\n${localePrefSource.replace(/^\s*export\s+/gm, "")}\napplyLocalePreference();\n})();`;
 
 type Props = {
   title?: string;
@@ -90,6 +93,13 @@ const htmlLang =
     }
 
     <!--
+      Match browser language before paint. Chinese variants (zh-CN, zh-TW,
+      zh-Hans, zh-Hant, …) stay on the default locale; everything else goes
+      to /en/. An explicit choice in localStorage wins on later visits.
+    -->
+    <script is:inline set:html={localeBoot} />
+
+    <!--
       Inline FOUC-prevention script: resolves light / dark / system
       and sets data-theme on <html> synchronously before paint.
     -->
@@ -132,6 +142,7 @@ const htmlLang =
     <slot />
     <script>
       import "@/scripts/theme";
+      import "@/scripts/locale";
     </script>
     <CustomBodyEnd />
   </body>

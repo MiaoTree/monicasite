@@ -3,7 +3,7 @@ import { defineAstroPaperConfig } from "./src/types/config";
 export default defineAstroPaperConfig({
   site: {
     url: "https://monicasite.pages.dev/",
-    title: "monicasite",
+    title: "MonicaPub",
     description: "极简个人资讯与实用工具站，记录工程思考、写作笔记与效率小工具。",
     author: "Monica",
     profile: "https://monicasite.pages.dev/about",
@@ -28,8 +28,8 @@ export default defineAstroPaperConfig({
     toc: true,
   },
   socials: [
-    { name: "github", url: "https://github.com" },
-    { name: "mail", url: "mailto:hello@monicasite.dev" },
+    { name: "github", url: "https://github.com/cl-hedgehog/HorizonTomorrow" },
+    { name: "mail", url: "mailto:miaotreetech@gmail.com" },
   ],
   shareLinks: [
     { name: "x", url: "https://x.com/intent/post?url=" },

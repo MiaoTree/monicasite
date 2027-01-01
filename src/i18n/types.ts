@@ -8,11 +8,17 @@ export interface UIStrings {
     about: string;
     archives: string;
     search: string;
+    rss: string;
   };
   theme: {
     light: string;
     dark: string;
     system: string;
+    appearance: string;
+  };
+  locale: {
+    switchToEn: string;
+    switchToZh: string;
   };
   post: {
     publishedAt: string;
@@ -56,6 +62,15 @@ export interface UIStrings {
   footer: {
     copyright: string;
     allRightsReserved: string;
+    copyEmail: string;
+    emailCopied: string;
+    emailCopyFailed: string;
+  };
+  subscribe: {
+    title: string;
+    description: string;
+    feedLabel: string;
+    openFeed: string;
   };
   pages: {
     tagTitle: string;
@@ -79,6 +94,7 @@ export interface UIStrings {
     openMenu: string;
     closeMenu: string;
     toggleTheme: string;
+    mainNav: string;
     searchPlaceholder: string;
     noResults: string;
     goToPreviousPage: string;

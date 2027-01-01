@@ -35,8 +35,12 @@ export default defineConfig({
   i18n: {
     locales: ["zh", "en"],
     defaultLocale: "zh",
+    fallback: {
+      en: "zh",
+    },
     routing: {
       prefixDefaultLocale: false,
+      fallbackType: "rewrite",
     },
   },
   markdown: {

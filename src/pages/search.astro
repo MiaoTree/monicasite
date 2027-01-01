@@ -7,10 +7,12 @@ import Breadcrumb from "@/components/Breadcrumb.astro";
 import Main from "@/components/Main.astro";
 import Footer from "@/components/Footer.astro";
 import { getAssetPath } from "@/utils/withBase";
+import { NEWS_UI_COPY, resolveNewsLocale } from "@/utils/newsClient";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
 
 const locale = Astro.currentLocale ?? config.site.lang;
+const newsCopy = NEWS_UI_COPY[resolveNewsLocale(locale)];
 
 // Redirect to 404 page if `search` feature is not enabled
 const notFoundUrl = getRelativeLocaleUrl(locale, "404");
@@ -38,8 +40,7 @@ const t = useTranslations(locale);
       class="border-border bg-card mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm"
     >
       <span class="text-muted-foreground">
-        本页检索手写文章与工具；如需检索 HorizonTomorrow
-        公开资讯，请切换至资讯搜索。
+        {newsCopy.siteSearchNewsHint}
       </span>
       <a
         id="switch-to-news-search"
@@ -47,7 +48,7 @@ const t = useTranslations(locale);
         data-base-href={newsSearchUrl}
         class="text-accent font-medium hover:underline"
       >
-        切换到资讯搜索 &rarr;
+        {newsCopy.switchToNewsSearchArrow}
       </a>
     </div>
 

@@ -1,92 +1,126 @@
 ---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import IconRss from "@/assets/icons/IconRss.svg";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
+import LocaleToggle from "./LocaleToggle.astro";
 
 const locale = Astro.currentLocale ?? config.site.lang;
 const t = useTranslations(locale);
+const subscribeHref =
+  getRelativeLocaleUrl(locale, "subscribe") + Astro.url.search + Astro.url.hash;
 ---
 
 <div
   class="border-border bg-card inline-flex items-center gap-0.5 rounded-md border p-0.5"
-  role="group"
-  aria-label={t.a11y.toggleTheme}
 >
-  <button
-    type="button"
-    data-theme-option="light"
-    aria-pressed="false"
-    aria-label={t.theme.light}
-    title={t.theme.light}
-    class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground inline-flex size-7 items-center justify-center rounded transition-colors duration-200"
+  <div
+    class="inline-flex items-center gap-0.5"
+    role="group"
+    aria-label={t.a11y.toggleTheme}
   >
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      class="size-4"
-      aria-hidden="true"
+    <button
+      type="button"
+      data-theme-option="appearance"
+      data-label-light={t.theme.light}
+      data-label-dark={t.theme.dark}
+      aria-pressed="false"
+      aria-label={t.theme.appearance}
+      title={t.theme.appearance}
+      class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground inline-flex size-7 items-center justify-center rounded transition-colors duration-200"
     >
-      <circle cx="12" cy="12" r="4"></circle>
-      <path d="M12 2v2"></path>
-      <path d="M12 20v2"></path>
-      <path d="m4.93 4.93 1.41 1.41"></path>
-      <path d="m17.66 17.66 1.41 1.41"></path>
-      <path d="M2 12h2"></path>
-      <path d="M20 12h2"></path>
-      <path d="m6.34 17.66-1.41 1.41"></path>
-      <path d="m19.07 4.93-1.41 1.41"></path>
-    </svg>
-  </button>
+      <svg
+        data-theme-icon="light"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="size-4"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2"></path>
+        <path d="M12 20v2"></path>
+        <path d="m4.93 4.93 1.41 1.41"></path>
+        <path d="m17.66 17.66 1.41 1.41"></path>
+        <path d="M2 12h2"></path>
+        <path d="M20 12h2"></path>
+        <path d="m6.34 17.66-1.41 1.41"></path>
+        <path d="m19.07 4.93-1.41 1.41"></path>
+      </svg>
+      <svg
+        data-theme-icon="dark"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="size-4"
+        aria-hidden="true"
+      >
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+      </svg>
+    </button>
 
-  <button
-    type="button"
-    data-theme-option="dark"
-    aria-pressed="false"
-    aria-label={t.theme.dark}
-    title={t.theme.dark}
-    class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground inline-flex size-7 items-center justify-center rounded transition-colors duration-200"
-  >
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      class="size-4"
-      aria-hidden="true"
+    <button
+      type="button"
+      data-theme-option="system"
+      aria-pressed="false"
+      aria-label={t.theme.system}
+      title={t.theme.system}
+      class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground inline-flex size-7 items-center justify-center rounded transition-colors duration-200"
     >
-      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-    </svg>
-  </button>
-
-  <button
-    type="button"
-    data-theme-option="system"
-    aria-pressed="false"
-    aria-label={t.theme.system}
-    title={t.theme.system}
-    class="text-muted-foreground hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground inline-flex size-7 items-center justify-center rounded transition-colors duration-200"
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="size-4"
+        aria-hidden="true"
+      >
+        <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+        <path d="M8 21h8"></path>
+        <path d="M12 17v4"></path>
+      </svg>
+    </button>
+  </div>
+  <LocaleToggle />
+  <a
+    data-shell-rss
+    href={subscribeHref}
+    class="text-muted-foreground hover:text-foreground inline-flex size-7 items-center justify-center rounded transition-colors duration-200"
+    title={t.nav.rss}
+    aria-label={t.nav.rss}
   >
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      class="size-4"
-      aria-hidden="true"
-    >
-      <rect width="20" height="14" x="2" y="3" rx="2"></rect>
-      <path d="M8 21h8"></path>
-      <path d="M12 17v4"></path>
-    </svg>
-  </button>
+    <IconRss class="size-4" aria-hidden="true" />
+  </a>
 </div>
+
+<style>
+  [data-theme-icon="dark"] {
+    display: none;
+  }
+
+  :global(html[data-theme="dark"]) [data-theme-icon="light"] {
+    display: none;
+  }
+
+  :global(html[data-theme="dark"]) [data-theme-icon="dark"] {
+    display: inline;
+  }
+
+  :global(html[data-theme-mode="light"]) [data-theme-option="appearance"],
+  :global(html[data-theme-mode="dark"]) [data-theme-option="appearance"],
+  :global(html[data-theme-mode="system"]) [data-theme-option="system"] {
+    background-color: var(--surface-muted);
+    color: var(--fg);
+  }
+</style>

@@ -3,6 +3,7 @@ import { isValidNewsProfile, type NewsProfile } from "./newsClient.ts";
 export interface NewsSearchFormState {
   q: string;
   profile: NewsProfile | "";
+  tag: string;
   from: string;
   to: string;
 }
@@ -24,6 +25,7 @@ export function parseNewsSearchParams(
   return {
     q: (params.get("q") ?? "").trim(),
     profile: isValidNewsProfile(rawProfile) ? rawProfile : "",
+    tag: (params.get("tag") ?? "").trim(),
     from: ISO_DATE_RE.test(rawFrom) ? rawFrom : "",
     to: ISO_DATE_RE.test(rawTo) ? rawTo : "",
   };
@@ -46,6 +48,7 @@ export function serializeNewsSearchParams(
   if (current.has("now")) next.set("now", current.get("now")!);
   if (state.q) next.set("q", state.q);
   if (state.profile) next.set("profile", state.profile);
+  if (state.tag) next.set("tag", state.tag);
   if (state.from) next.set("from", state.from);
   if (state.to) next.set("to", state.to);
   return next.toString();

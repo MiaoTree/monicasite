@@ -5,22 +5,37 @@ import {
   buildNewsCardModel,
   buildSearchApiUrl,
   buildWindowApiUrl,
+  collectTagLabels,
   extractSourceLabel,
+  getNewsProfileLabel,
+  isValidNewsProfile,
   NEWS_PROFILE_META,
+  NEWS_PROFILES,
   renderNewsCardHtml,
 } from "../src/utils/newsClient.ts";
+import {
+  parseNewsSearchParams,
+  serializeNewsSearchParams,
+} from "../src/utils/newsSearchLogic.ts";
+import { buildLocaleToggleHref } from "../src/utils/localePref.js";
 import type { PublicNewsItem } from "../src/utils/newsD1Query.ts";
 
 function makeItem(overrides: Partial<PublicNewsItem> = {}): PublicNewsItem {
   return {
     id: "evt_demo_01",
-    profile: "finance-news",
-    title: "特朗普对精炼铜加征15%关税，铜价应声大幅飙升",
-    summary:
-      "美国宣布对精炼铜征收15%的新关税，将于明年1月生效。消息公布后铜价大幅上涨。",
-    url: "https://www.coindesk.com/markets/2026/12/31/copper-tariff",
+    profile: "finance-economy",
+    title_zh: "美国 12 月通胀数据超预期，市场下调降息预期",
+    summary_zh:
+      "12 月核心 CPI 同比上涨 3.2%，高于市场预期的 3.0%，利率期货显示一季度降息概率回落。",
+    title_en: "US December inflation tops forecasts, trimming rate-cut bets",
+    summary_en:
+      "Core CPI rose 3.2% YoY in December versus 3.0% expected, lowering implied Q1 rate-cut odds.",
+    url: "https://www.coindesk.com/markets/2026/12/31/us-cpi-inflation",
     publisher: "CoinDesk",
-    tags: ["铜关税", "大宗商品", "特朗普"],
+    tags: [
+      { id: "inflation", zh: "通胀", en: "Inflation" },
+      { id: "fed-policy", zh: "美联储政策", en: "Fed Policy" },
+    ],
     effective_time: "2026-12-31T09:49:00Z",
     published_at: "2026-12-31T09:49:00Z",
     collected_at: "2026-12-31T10:08:00Z",
@@ -31,48 +46,85 @@ function makeItem(overrides: Partial<PublicNewsItem> = {}): PublicNewsItem {
   };
 }
 
-test("D5 card model & HTML: renders exact 7 fields with stretched-link and z-10 tag buttons", () => {
-  const item = makeItem();
-  const model = buildNewsCardModel(item, "Asia/Shanghai");
+test("canonical 3 profiles have exact bilingual labels and reject legacy 4-profile IDs", () => {
+  assert.deepEqual(NEWS_PROFILES, ["ai-tech", "tool-skill", "finance-economy"]);
+  assert.deepEqual(Object.keys(NEWS_PROFILE_META), [
+    "ai-tech",
+    "tool-skill",
+    "finance-economy",
+  ]);
 
-  assert.equal(model.profileLabel, "财经新闻");
+  assert.equal(getNewsProfileLabel("ai-tech", "zh"), "AI&科技");
+  assert.equal(getNewsProfileLabel("ai-tech", "en"), "AI & Technology");
+  assert.equal(getNewsProfileLabel("tool-skill", "zh"), "工具&技术");
+  assert.equal(getNewsProfileLabel("tool-skill", "en"), "Tools & Techniques");
+  assert.equal(getNewsProfileLabel("finance-economy", "zh"), "财经");
+  assert.equal(
+    getNewsProfileLabel("finance-economy", "en"),
+    "Finance & Economy"
+  );
+
+  for (const legacy of [
+    "ai-creator",
+    "tech-news",
+    "tech-blog",
+    "finance-news",
+  ]) {
+    assert.equal(isValidNewsProfile(legacy), false);
+  }
+});
+
+test("bilingual card model & HTML (zh): renders exact 7 fields with stretched-link and stable tag.id buttons", () => {
+  const item = makeItem();
+  const model = buildNewsCardModel(item, {
+    timeZone: "Asia/Shanghai",
+    locale: "zh",
+  });
+
+  assert.equal(model.profileLabel, "财经");
   assert.equal(model.publishedText, "发布于 2026-12-31 17:49");
   assert.equal(model.collectedText, "采集于 2026-12-31 18:08");
   assert.equal(
     model.metaText,
-    "财经新闻 · 发布于 2026-12-31 17:49 · 采集于 2026-12-31 18:08"
+    "财经 · 发布于 2026-12-31 17:49 · 采集于 2026-12-31 18:08"
   );
+  assert.equal(model.title, item.title_zh);
+  assert.equal(model.summary, item.summary_zh);
   assert.equal(model.sourceLabel, "信息出处：CoinDesk");
+  assert.deepEqual(
+    model.tags.map(t => ({ id: t.id, label: t.label })),
+    [
+      { id: "inflation", label: "通胀" },
+      { id: "fed-policy", label: "美联储政策" },
+    ]
+  );
 
   const html = renderNewsCardHtml(item, {
     timeZone: "Asia/Shanghai",
+    locale: "zh",
     headingTag: "h3",
   });
 
-  // Relative card container + Stretched link opening external URL in new tab
-  assert.match(html, /<article[^>]*class="[^"]*\bsurface-card\b[^"]*\brelative\b[^"]*"/);
   assert.match(
     html,
-    /<a[^>]*href="https:\/\/www\.coindesk\.com\/markets\/2026\/12\/31\/copper-tariff"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*class="[^"]*after:absolute[^"]*after:inset-0[^"]*"/
+    /<article[^>]*class="[^"]*\bsurface-card\b[^"]*\brelative\b[^"]*"/
   );
-
-  // Meta row & summary & source
-  assert.ok(html.includes("财经新闻"));
+  assert.match(
+    html,
+    /<a[^>]*href="https:\/\/www\.coindesk\.com\/markets\/2026\/12\/31\/us-cpi-inflation"[^>]*target="_blank"[^>]*rel="noopener noreferrer"[^>]*class="[^"]*after:absolute[^"]*after:inset-0[^"]*"/
+  );
+  assert.ok(html.includes("财经"));
   assert.ok(html.includes("发布于 2026-12-31 17:49"));
   assert.ok(html.includes("采集于 2026-12-31 18:08"));
   assert.ok(html.includes("信息出处：CoinDesk"));
-  assert.ok(html.includes(item.summary));
+  assert.ok(html.includes(item.summary_zh));
 
-  // Tag buttons sit above stretched link (relative z-10)
   assert.match(
     html,
-    /<button[^>]*type="button"[^>]*data-news-tag="铜关税"[^>]*class="[^"]*\brelative\b[^"]*\bz-10\b[^"]*"[^>]*>#铜关税<\/button>/
+    /<button[^>]*type="button"[^>]*data-news-tag-id="inflation"[^>]*data-news-tag-label="通胀"[^>]*class="[^"]*\brelative\b[^"]*\bz-10\b[^"]*"[^>]*>#通胀<\/button>/
   );
-
-  // Exactly one <a> per card (no nested links, no internal detail page links)
   assert.equal((html.match(/<a\b/g) ?? []).length, 1);
 
-  // Zero forbidden legacy UI artifacts
   for (const forbidden of [
     "阅读原文",
     "AI 辅助",
@@ -89,90 +141,200 @@ test("D5 card model & HTML: renders exact 7 fields with stretched-link and z-10 
   }
 });
 
-test("D5 card: omits 发布于 when published_at is null and falls back to domain when publisher is empty", () => {
+test("bilingual card model & HTML (en): renders English fields and identical stable tag.id", () => {
+  const item = makeItem();
+  const model = buildNewsCardModel(item, {
+    timeZone: "America/New_York",
+    locale: "en",
+  });
+
+  assert.equal(model.profileLabel, "Finance & Economy");
+  assert.equal(model.publishedText, "Published 2026-12-31 04:49");
+  assert.equal(model.collectedText, "Collected 2026-12-31 05:08");
+  assert.equal(
+    model.metaText,
+    "Finance & Economy · Published 2026-12-31 04:49 · Collected 2026-12-31 05:08"
+  );
+  assert.equal(model.title, item.title_en);
+  assert.equal(model.summary, item.summary_en);
+  assert.equal(model.sourceLabel, "Source: CoinDesk");
+  assert.equal(model.tagsAriaLabel, "Tags");
+
+  const html = renderNewsCardHtml(item, {
+    timeZone: "America/New_York",
+    locale: "en",
+    headingTag: "h2",
+  });
+
+  assert.ok(html.includes("Finance &amp; Economy"));
+  assert.ok(html.includes("Published 2026-12-31 04:49"));
+  assert.ok(html.includes("Collected 2026-12-31 05:08"));
+  assert.ok(html.includes("Source: CoinDesk"));
+  assert.ok(html.includes(item.title_en));
+  assert.ok(html.includes(item.summary_en));
+  assert.match(
+    html,
+    /<button[^>]*type="button"[^>]*data-news-tag-id="inflation"[^>]*data-news-tag-label="Inflation"[^>]*class="[^"]*\brelative\b[^"]*\bz-10\b[^"]*"[^>]*>#Inflation<\/button>/
+  );
+  assert.equal((html.match(/<a\b/g) ?? []).length, 1);
+});
+
+test("card omits Published/发布于 when published_at is null and falls back to domain when publisher is empty", () => {
   const item = makeItem({
-    profile: "tech-news",
+    profile: "ai-tech",
     published_at: null,
     collected_at: "2026-12-31T10:08:00Z",
     effective_time: "2026-12-31T10:08:00Z",
     publisher: "",
     url: "https://www.openai.com/news/model-update",
-    tags: ["AI"],
+    tags: [{ id: "llm", zh: "大模型", en: "LLM" }],
   });
 
-  const model = buildNewsCardModel(item, "Asia/Shanghai");
-  assert.equal(model.publishedText, null);
-  assert.equal(model.collectedText, "采集于 2026-12-31 18:08");
-  assert.equal(model.metaText, "科技新闻 · 采集于 2026-12-31 18:08");
-  assert.equal(model.sourceLabel, "信息出处：openai.com");
+  const zhModel = buildNewsCardModel(item, {
+    timeZone: "Asia/Shanghai",
+    locale: "zh",
+  });
+  assert.equal(zhModel.publishedText, null);
+  assert.equal(zhModel.collectedText, "采集于 2026-12-31 18:08");
+  assert.equal(zhModel.metaText, "AI&科技 · 采集于 2026-12-31 18:08");
+  assert.equal(zhModel.sourceLabel, "信息出处：openai.com");
 
-  const html = renderNewsCardHtml(item, { timeZone: "Asia/Shanghai" });
-  assert.equal(html.includes("发布于"), false);
-  assert.ok(html.includes("采集于 2026-12-31 18:08"));
-  assert.ok(html.includes("信息出处：openai.com"));
+  const zhHtml = renderNewsCardHtml(item, {
+    timeZone: "Asia/Shanghai",
+    locale: "zh",
+  });
+  assert.equal(zhHtml.includes("发布于"), false);
+  assert.ok(zhHtml.includes("采集于 2026-12-31 18:08"));
+
+  const enModel = buildNewsCardModel(item, { timeZone: "UTC", locale: "en" });
+  assert.equal(enModel.publishedText, null);
+  assert.equal(enModel.collectedText, "Collected 2026-12-31 10:08");
+  assert.equal(enModel.metaText, "AI & Technology · Collected 2026-12-31 10:08");
+  assert.equal(enModel.sourceLabel, "Source: openai.com");
+
+  const enHtml = renderNewsCardHtml(item, { timeZone: "UTC", locale: "en" });
+  assert.equal(enHtml.includes("Published"), false);
+  assert.ok(enHtml.includes("Collected 2026-12-31 10:08"));
 });
 
-test("extractSourceLabel trims publisher and strips leading www. on URL fallback", () => {
-  assert.equal(extractSourceLabel("  TechCrunch  ", "https://techcrunch.com/a"), "TechCrunch");
-  assert.equal(extractSourceLabel("", "https://www.theverge.com/2026/news"), "theverge.com");
-  assert.equal(extractSourceLabel("", "https://blog.cloudflare.com/d1"), "blog.cloudflare.com");
+test("extractSourceLabel trims publisher, strips www., and uses localized fallback", () => {
+  assert.equal(
+    extractSourceLabel("  TechCrunch  ", "https://techcrunch.com/a", "zh"),
+    "TechCrunch"
+  );
+  assert.equal(
+    extractSourceLabel("", "https://www.theverge.com/2026/news", "en"),
+    "theverge.com"
+  );
+  assert.equal(extractSourceLabel("", "not-a-url", "zh"), "未知来源");
+  assert.equal(extractSourceLabel("", "not-a-url", "en"), "Unknown source");
 });
 
-test("renderNewsCardHtml escapes HTML entities and blocks unsafe URLs", () => {
+test("renderNewsCardHtml escapes HTML entities and blocks unsafe URLs in both locales", () => {
   const hostile = makeItem({
-    title: '<script>alert("xss")</script>',
-    summary: 'a & b < c > d',
+    title_zh: '<script>alert("xss")</script>',
+    summary_zh: "a & b < c > d",
+    title_en: '<script>alert("en-xss")</script>',
+    summary_en: "x & y < z",
     publisher: '"Evil"',
-    tags: ['<img onerror=1>'],
+    tags: [{ id: "bad", zh: "<img onerror=1>", en: "<svg onload=1>" }],
     url: "javascript:alert(1)",
   });
 
-  const html = renderNewsCardHtml(hostile, { timeZone: "UTC" });
-  assert.equal(html.includes("<script>"), false);
-  assert.equal(html.includes("<img"), false);
-  assert.equal(html.includes("javascript:"), false);
-  assert.ok(html.includes("&lt;script&gt;"));
+  for (const locale of ["zh", "en"] as const) {
+    const html = renderNewsCardHtml(hostile, { timeZone: "UTC", locale });
+    assert.equal(html.includes("<script>"), false);
+    assert.equal(html.includes("<img"), false);
+    assert.equal(html.includes("<svg"), false);
+    assert.equal(html.includes("javascript:"), false);
+    assert.ok(html.includes("&lt;script&gt;"));
+  }
 });
 
-test("canonical 4 profiles and API URL builders match D3 contract", () => {
-  assert.deepEqual(Object.keys(NEWS_PROFILE_META), [
-    "ai-creator",
-    "tech-news",
-    "tech-blog",
-    "finance-news",
-  ]);
-
+test("API URL builders forward canonical profiles and stable tag IDs", () => {
   const winUrl = buildWindowApiUrl({
     start: "2026-12-30T02:30:00.000Z",
     end: "2026-12-31T02:30:00.000Z",
-    profile: "ai-creator",
-    tag: "模型",
+    profile: "ai-tech",
+    tag: "llm",
     limit: 3,
   });
   assert.equal(
     winUrl,
-    "/api/news/window?start=2026-12-30T02%3A30%3A00.000Z&end=2026-12-31T02%3A30%3A00.000Z&profile=ai-creator&tag=%E6%A8%A1%E5%9E%8B&limit=3"
+    "/api/news/window?start=2026-12-30T02%3A30%3A00.000Z&end=2026-12-31T02%3A30%3A00.000Z&profile=ai-tech&tag=llm&limit=3"
   );
 
   const archUrl = buildArchiveApiUrl({
     start: "2026-12-01T00:00:00.000Z",
     end: "2027-01-01T00:00:00.000Z",
-    profile: "tech-blog",
+    profile: "tool-skill",
+    tag: "agent-sdk",
     cursor: "abc123",
   });
   assert.equal(
     archUrl,
-    "/api/news/archive?start=2026-12-01T00%3A00%3A00.000Z&end=2027-01-01T00%3A00%3A00.000Z&profile=tech-blog&cursor=abc123"
+    "/api/news/archive?start=2026-12-01T00%3A00%3A00.000Z&end=2027-01-01T00%3A00%3A00.000Z&profile=tool-skill&tag=agent-sdk&cursor=abc123"
   );
 
   const searchUrl = buildSearchApiUrl({
-    q: "D1",
-    profile: "tech-news",
+    q: "CPI",
+    profile: "finance-economy",
+    tag: "inflation",
     start: "2026-12-01T00:00:00.000Z",
     end: "2026-12-31T00:00:00.000Z",
   });
   assert.equal(
     searchUrl,
-    "/api/news/search?q=D1&start=2026-12-01T00%3A00%3A00.000Z&end=2026-12-31T00%3A00%3A00.000Z&profile=tech-news"
+    "/api/news/search?q=CPI&start=2026-12-01T00%3A00%3A00.000Z&end=2026-12-31T00%3A00%3A00.000Z&profile=finance-economy&tag=inflation"
   );
+});
+
+test("URL query sync & language-switch preservation keep q, profile, tag, dates, and test clock intact", () => {
+  const parsed = parseNewsSearchParams(
+    "?q=CPI&profile=finance-economy&tag=inflation&from=2026-12-01&to=2026-12-31&tz=Asia/Shanghai&now=2026-12-31T12:00:00Z"
+  );
+  assert.deepEqual(parsed, {
+    q: "CPI",
+    profile: "finance-economy",
+    tag: "inflation",
+    from: "2026-12-01",
+    to: "2026-12-31",
+  });
+
+  // Legacy profile is ignored
+  assert.equal(parseNewsSearchParams("?profile=finance-news").profile, "");
+
+  const serialized = serializeNewsSearchParams(
+    parsed,
+    "?tz=Asia/Shanghai&now=2026-12-31T12:00:00Z"
+  );
+  assert.equal(
+    serialized,
+    "tz=Asia%2FShanghai&now=2026-12-31T12%3A00%3A00Z&q=CPI&profile=finance-economy&tag=inflation&from=2026-12-01&to=2026-12-31"
+  );
+
+  // Locale toggle preserves full query string and hash idempotently
+  const enHref = buildLocaleToggleHref(
+    "/en/news/search/",
+    `?${serialized}`,
+    "#results"
+  );
+  assert.equal(enHref, `/en/news/search/?${serialized}#results`);
+
+  // Calling again with stale query on baseHref replaces it cleanly without duplicating
+  const zhHref = buildLocaleToggleHref(
+    "/news/search/?old=1",
+    "?q=CPI&tag=inflation"
+  );
+  assert.equal(zhHref, "/news/search/?q=CPI&tag=inflation");
+});
+
+test("collectTagLabels resolves localized tag display labels by stable tag.id", () => {
+  const items = [makeItem()];
+  const zhMap = collectTagLabels(items, "zh");
+  const enMap = collectTagLabels(items, "en");
+  assert.equal(zhMap.get("inflation"), "通胀");
+  assert.equal(enMap.get("inflation"), "Inflation");
+  assert.equal(zhMap.get("fed-policy"), "美联储政策");
+  assert.equal(enMap.get("fed-policy"), "Fed Policy");
 });

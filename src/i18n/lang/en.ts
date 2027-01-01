@@ -10,11 +10,17 @@ export default {
     about: "About",
     archives: "Archives",
     search: "Search",
+    rss: "Subscribe",
   },
   theme: {
     light: "Light theme",
     dark: "Dark theme",
     system: "System theme",
+    appearance: "Switch light and dark",
+  },
+  locale: {
+    switchToEn: "Switch to English",
+    switchToZh: "Switch to Chinese",
   },
   post: {
     publishedAt: "Published at",
@@ -58,6 +64,16 @@ export default {
   footer: {
     copyright: "Copyright",
     allRightsReserved: "All rights reserved.",
+    copyEmail: "Copy email address",
+    emailCopied: "Email address copied. Email the author to get in touch.",
+    emailCopyFailed: "Could not copy the email address. Copy it manually.",
+  },
+  subscribe: {
+    title: "Subscribe",
+    description:
+      "This feed carries new articles. Add the address below to a reader to follow them.",
+    feedLabel: "Feed address",
+    openFeed: "Open feed",
   },
   pages: {
     tagTitle: "Tag",
@@ -81,6 +97,7 @@ export default {
     openMenu: "Open menu",
     closeMenu: "Close menu",
     toggleTheme: "Toggle theme",
+    mainNav: "Main",
     searchPlaceholder: "Search posts and tools...",
     noResults: "No results found",
     goToPreviousPage: "Go to previous page",

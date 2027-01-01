@@ -1,0 +1,41 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import { useTranslations } from "@/i18n";
+import { getAssetPath } from "@/utils/withBase";
+import config from "@/config";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+const feedUrl = new URL(getAssetPath("rss.xml"), Astro.site ?? config.site.url)
+  .href;
+---
+
+<Layout title={`${t.subscribe.title} | ${config.site.title}`}>
+  <Header />
+
+  <main id="main-content" class="app-layout py-10">
+    <h1
+      class="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl"
+    >
+      {t.subscribe.title}
+    </h1>
+    <p
+      class="text-muted-foreground mt-3 max-w-[65ch] text-base leading-relaxed"
+    >
+      {t.subscribe.description}
+    </p>
+    <p class="mt-8 text-sm font-medium">{t.subscribe.feedLabel}</p>
+    <p class="mt-2 font-mono text-sm break-all">
+      <a href={feedUrl}>{feedUrl}</a>
+    </p>
+    <p class="mt-4">
+      <a href={feedUrl} class="text-accent underline underline-offset-4">
+        {t.subscribe.openFeed}
+      </a>
+    </p>
+  </main>
+
+  <Footer />
+</Layout>

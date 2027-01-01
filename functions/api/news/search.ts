@@ -10,6 +10,7 @@ export async function onRequestGet(
       start: url.searchParams.get("start"),
       end: url.searchParams.get("end"),
       profile: url.searchParams.get("profile"),
+      tag: url.searchParams.get("tag"),
       cursor: url.searchParams.get("cursor"),
       limit: url.searchParams.get("limit"),
     })

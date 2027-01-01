@@ -1,0 +1,43 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { useTranslations } from "@/i18n";
+import { stripBase, stripLocale } from "@/utils/withBase";
+
+const locale = Astro.currentLocale === "en" ? "en" : "zh";
+const nextLocale = locale === "en" ? "zh" : "en";
+const t = useTranslations(locale);
+
+const relativePath = stripBase(Astro.url.pathname);
+const trimmed =
+  relativePath.endsWith("/") && relativePath !== "/"
+    ? relativePath.slice(0, -1)
+    : relativePath;
+const currentPath = stripLocale(trimmed, locale).replace(/^\/+/, "");
+const href =
+  getRelativeLocaleUrl(nextLocale, currentPath) +
+  Astro.url.search +
+  Astro.url.hash;
+const label = locale === "zh" ? t.locale.switchToEn : t.locale.switchToZh;
+const mark = locale === "zh" ? "中" : "EN";
+---
+
+<a
+  href={href}
+  data-locale-toggle
+  data-base-href={href}
+  data-next-locale={nextLocale}
+  data-astro-reload
+  class="text-muted-foreground hover:text-foreground inline-flex size-7 items-center justify-center rounded transition-colors duration-200"
+  title={label}
+  aria-label={label}
+>
+  <span
+    class:list={[
+      "leading-none font-semibold",
+      locale === "zh" ? "text-[13px]" : "text-[10px] tracking-tight",
+    ]}
+    aria-hidden="true"
+  >
+    {mark}
+  </span>
+</a>

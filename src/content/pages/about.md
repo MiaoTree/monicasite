@@ -1,9 +1,9 @@
 ---
 title: "关于"
-description: "关于 Monica 与 monicasite 的设计理念与技术架构。"
+description: "关于 Monica 与 MonicaPub 的设计理念与技术架构。"
 ---
 
-欢迎来到 **monicasite**，这里是 Monica 的个人资讯与工具站点。
+欢迎来到 **MonicaPub**，这里是 Monica 的个人资讯与工具站点。
 
 ## 为什么做这个站点
 

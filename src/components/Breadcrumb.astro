@@ -1,10 +1,12 @@
 ---
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { stripBase, stripLocale } from "@/utils/withBase";
+import { getNewsProfileLabel, resolveNewsLocale } from "@/utils/newsClient";
 import { useTranslations } from "@/i18n";
 import config from "@/config";
 
 const locale = Astro.currentLocale ?? config.site.lang;
+const newsLocale = resolveNewsLocale(locale);
 const t = useTranslations(locale);
 
 // Strip base prefix and trailing slash, then locale prefix so segments
@@ -26,12 +28,11 @@ const decodeSegment = (value: string) => {
 
 const navLabels: Record<string, string> = {
   news: t.nav.news,
-  topic: "分类",
-  archive: "月归档",
-  "ai-creator": "AI 创作者",
-  "tech-news": "科技新闻",
-  "tech-blog": "技术博客",
-  "finance-news": "财经新闻",
+  topic: newsLocale === "en" ? "Topic" : "分类",
+  archive: newsLocale === "en" ? "Archive" : "月归档",
+  "ai-tech": getNewsProfileLabel("ai-tech", newsLocale),
+  "tool-skill": getNewsProfileLabel("tool-skill", newsLocale),
+  "finance-economy": getNewsProfileLabel("finance-economy", newsLocale),
   posts: t.nav.posts,
   tools: t.nav.tools,
   tags: t.nav.tags,
@@ -80,7 +81,13 @@ if (breadcrumbList[0] === "tags" && !isNaN(Number(breadcrumbList[2]))) {
         index + 1 === breadcrumbList.length ? (
           <li>
             <span
-              class:list={["capitalize opacity-75", { lowercase: index > 0 }]}
+              class:list={[
+                "opacity-75",
+                {
+                  capitalize: !(breadcrumb in navLabels),
+                  lowercase: index > 0 && !(breadcrumb in navLabels),
+                },
+              ]}
               aria-current="page"
             >
               {/* make the last part lowercase in Home > Tags > some-tag */}

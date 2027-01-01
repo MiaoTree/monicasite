@@ -1,8 +1,10 @@
 ---
 import config from "@/config";
+import { useTranslations } from "@/i18n";
 import LinkButton from "./LinkButton.astro";
 
 const { site, socials } = config;
+const t = useTranslations(Astro.currentLocale);
 
 const icons = import.meta.glob<{
   default: (_props: Record<string, unknown>) => unknown;
@@ -12,25 +14,61 @@ const items = await Promise.all(
   socials.map(async ({ name, url, linkTitle }) => {
     const mod = await icons[`/src/assets/icons/socials/${name}.svg`]?.();
     const Icon = mod?.default;
+    const email = name === "mail" ? url.replace(/^mailto:/, "") : "";
     const title =
       linkTitle ??
-      (url.startsWith("mailto:") || name === "mail"
-        ? `Send an email to ${site.title}`
+      (email
+        ? t.footer.copyEmail
         : `${site.title} on ${name.charAt(0).toUpperCase() + name.slice(1)}`);
-    return { url, title, Icon };
+    return { name, url, title, Icon, email };
   })
 );
 ---
 
 <div class="flex flex-wrap items-center gap-1">
   {
-    items.map(({ url, title, Icon }) =>
+    items.map(({ name, url, title, Icon, email }) =>
       Icon ? (
-        <LinkButton href={url} class="p-2 hover:rotate-6 sm:p-1" title={title}>
-          <Icon class="inline-block size-6 scale-125 fill-transparent stroke-current stroke-2 opacity-90 group-hover:fill-transparent sm:scale-110" />
-          <span class="sr-only">{title}</span>
-        </LinkButton>
+        email ? (
+          <button
+            type="button"
+            data-copy-email={email}
+            data-copy-success={t.footer.emailCopied}
+            data-copy-failure={t.footer.emailCopyFailed}
+            class="group hover:text-accent inline-flex items-center gap-1 p-2 hover:rotate-6 sm:p-1"
+            title={title}
+            aria-label={title}
+          >
+            <Icon class="inline-block size-6 scale-125 fill-transparent stroke-current stroke-2 opacity-90 group-hover:fill-transparent sm:scale-110" />
+            <span class="sr-only">{title}</span>
+          </button>
+        ) : (
+          <LinkButton
+            href={url}
+            class="p-2 hover:rotate-6 sm:p-1"
+            title={title}
+            aria-label={title}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon class="inline-block size-6 scale-125 fill-transparent stroke-current stroke-2 opacity-90 group-hover:fill-transparent sm:scale-110" />
+            <span class="sr-only">{title}</span>
+          </LinkButton>
+        )
       ) : null
     )
   }
+  <span
+    data-copy-notice
+    role="status"
+    aria-live="polite"
+    class="text-foreground bg-card border-border fixed end-4 bottom-4 z-50 hidden max-w-sm rounded-md border px-3 py-2 text-sm shadow-sm"
+  ></span>
 </div>
+
+<script>
+  import { bindCopyEmail } from "@/scripts/copyEmail";
+
+  bindCopyEmail();
+  document.addEventListener("astro:after-swap", () => bindCopyEmail());
+</script>
